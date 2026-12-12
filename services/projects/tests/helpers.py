@@ -1,9 +1,12 @@
 """Small helpers shared by the tests (token minting and entity builders)."""
 
 import asyncio
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from jose import jwt
+from starlette.websockets import WebSocketDisconnect
 
 JWT_KEY = "test-jwt-key-not-a-real-secret-0123456789"
 ALGORITHM = "HS256"
@@ -93,3 +96,24 @@ def create_task(client, headers, board_id, name="Task", **extra):
     )
     assert resp.status_code == 201, resp.text
     return resp.json()
+
+
+@contextmanager
+def project_socket(client, project_id, token):
+    """A WebSocket authenticated the way the frontend does it: the token travels
+    in the first message, never in the URL. Yields once the server has confirmed
+    the subscription."""
+    with client.websocket_connect(f"/ws/projects/{project_id}") as ws:
+        ws.send_json({"type": "auth", "token": token})
+        assert ws.receive_json() == {"type": "ready"}
+        yield ws
+
+
+def expect_rejected(client, project_id, first_message=None):
+    """Connect, optionally send a first message, and expect the server to close with 1008."""
+    with client.websocket_connect(f"/ws/projects/{project_id}") as ws:
+        if first_message is not None:
+            ws.send_json(first_message)
+        with pytest.raises(WebSocketDisconnect) as exc_info:
+            ws.receive_json()
+    assert exc_info.value.code == 1008

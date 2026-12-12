@@ -8,6 +8,7 @@ from tests.helpers import (
     create_page,
     create_project,
     create_task,
+    project_socket,
 )
 
 
@@ -123,8 +124,7 @@ def test_assigning_a_non_member_is_rejected(client, alice, staffed):
 
 
 def test_websocket_events_do_not_leak_rates(client, alice, bob_token, staffed):
-    url = f"/ws/projects/{staffed['project']}?token={bob_token}"
-    with client.websocket_connect(url) as ws:
+    with project_socket(client, staffed["project"], bob_token) as ws:
         create_task(client, alice, staffed["board"], collaborators=[collaborator(BOB)])
         message = ws.receive_json()
 
