@@ -22,8 +22,14 @@ export default function PageView() {
     Record<string, number>
   >({});
 
-  // 👇 ДОДАНО: Стан для фільтрації
   const [filterTag, setFilterTag] = useState<string | null>(null);
+  const [prevPageId, setPrevPageId] = useState(pageId);
+
+  if (prevPageId !== pageId) {
+    setPrevPageId(pageId);
+    setFilterTag(null);
+    setPage(null);
+  }
 
   const { refreshProject, project, globalUpdateTrigger } =
     useOutletContext<ProjectContextType>();
@@ -48,7 +54,6 @@ export default function PageView() {
       .then((res) => {
         if (active) {
           setPage(res.data);
-          setFilterTag(null);
         }
       })
       .catch(console.error);
@@ -163,7 +168,6 @@ export default function PageView() {
                 refreshTrigger={
                   (boardRefreshTriggers[boardId] || 0) + globalUpdateTrigger
                 }
-                // 👇 ПЕРЕДАЄМО ФІЛЬТРИ ВНИЗ
                 filterTag={filterTag}
                 onTagClick={(tag) => setFilterTag(tag)}
               />
