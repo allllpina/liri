@@ -1,6 +1,6 @@
 // src/components/modals/CreateProjectModal.tsx
 import { useState } from "react";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 import { projectService, authService } from "../../api/services";
 import type { Collaborator, User } from "../../types";
 import { errorMessage } from "../../api/errors";

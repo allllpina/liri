@@ -1,6 +1,6 @@
 // src/pages/LoginPage.tsx
 import { useState } from "react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { authService } from "../api/services";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { errorStatus } from "../api/errors";
