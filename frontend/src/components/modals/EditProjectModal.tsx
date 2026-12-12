@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { projectService, authService } from "../../api/services";
 import type { Project, Collaborator, User, Role } from "../../types";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../context/useAuth";
 
 interface Props {
   isOpen: boolean;
@@ -77,7 +77,7 @@ export default function EditProjectModal({
 
       const { data } = await authService.getUserById(id);
       setFoundUser(data);
-    } catch (err) {
+    } catch {
       setUserSearchError("User not found");
     }
   };
@@ -128,7 +128,7 @@ export default function EditProjectModal({
       await projectService.delete(project.id);
       onDelete();
       onClose();
-    } catch (e) {
+    } catch {
       alert("Failed to delete project");
     }
   };

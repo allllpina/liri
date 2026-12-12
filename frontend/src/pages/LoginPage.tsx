@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { authService } from "../api/services";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
+import { errorStatus } from "../api/errors";
 
 const OAUTH_ERRORS: Record<string, string> = {
   email_not_verified: "Your Google e-mail address is not verified.",
@@ -27,9 +28,9 @@ export default function LoginPage() {
       const { data } = await authService.login(loginData);
       await login(data.access_token);
       navigate("/");
-    } catch (err: any) {
+    } catch (err) {
       setError(
-        err.response?.status === 429
+        errorStatus(err) === 429
           ? "Too many attempts, try again in a minute"
           : "Invalid credentials",
       );

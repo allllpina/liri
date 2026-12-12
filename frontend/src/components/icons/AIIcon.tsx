@@ -1,4 +1,4 @@
-export default function GeminiIcon({ className = "w-6 h-6" }: { className?: string }) {
+export default function AIIcon({ className = "w-6 h-6" }: { className?: string }) {
   return (
     <svg 
       viewBox="0 0 24 24" 

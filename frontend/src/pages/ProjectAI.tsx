@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react"; // <-- Додали useRef
 import { useParams } from "react-router-dom";
 import { projectService, taskService } from "../api/services";
 import type { AiEvaluationResponse, Task } from "../types";
-import GeminiIcon from "../components/icons/GeminiIcon";
+import AIIcon from "../components/icons/AIIcon";
 
 interface EnrichedAiTask {
   taskId: string;
@@ -42,7 +42,7 @@ export default function ProjectAI() {
             suggestedPriority: item.priority,
             taskDetails: task,
           };
-        } catch (e) {
+        } catch {
           return {
             taskId: item.task_id,
             suggestedPriority: item.priority,
@@ -63,7 +63,7 @@ export default function ProjectAI() {
   if (isLoading)
     return (
       <div className="flex flex-col h-full items-center justify-center text-[#1B5448] gap-4">
-        <GeminiIcon className="w-12 h-12 animate-pulse" />
+        <AIIcon className="w-12 h-12 animate-pulse" />
         <span className="font-['Montserrat'] font-medium">
           Generating Insights...
         </span>
@@ -81,7 +81,7 @@ export default function ProjectAI() {
     <div className="h-full overflow-y-auto custom-scrollbar bg-[#F9FAFB] p-8">
       {/* Header */}
       <div className="flex items-center gap-3 mb-8">
-        <GeminiIcon className="w-10 h-10" />
+        <AIIcon className="w-10 h-10" />
         <div>
           <h1 className="text-2xl font-bold text-gray-800 font-['Montserrat']">
             AI Evaluation

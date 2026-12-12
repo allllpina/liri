@@ -12,7 +12,7 @@ import type { Project } from "../types";
 import CollaboratorBadge from "../components/project/CollaboratorBadge";
 import CreatePageModal from "../components/modals/CreatePageModal";
 import EditProjectModal from "../components/modals/EditProjectModal";
-import GeminiIcon from "../components/icons/GeminiIcon";
+import AIIcon from "../components/icons/AIIcon";
 import { hasRole } from "../utils/permissions";
 
 // Тип контексту, який передається вниз через Outlet
@@ -85,8 +85,6 @@ export default function ProjectView() {
     socketRef.current = socket;
 
     const unsubscribe = socket.onMessage((msg: WSMessage) => {
-      console.log("⚡️ WS Update:", msg.category, msg.operation);
-
       // Якщо змінилася структура проекту (сторінки, метадані) - оновлюємо глобальний об'єкт
       if (msg.category === "projects" || msg.category === "pages") {
         refreshProject();
@@ -178,7 +176,7 @@ export default function ProjectView() {
                   `flex items-center gap-2 px-3 py-2 rounded-md text-sm font-bold transition ${isActive ? "bg-gradient-to-r from-blue-600 to-red-500 text-white shadow-md" : "text-gray-600 hover:bg-gray-100 hover:text-blue-600"}`
                 }
               >
-                <GeminiIcon className="w-4 h-4 text-current" /> AI Analytics
+                <AIIcon className="w-4 h-4 text-current" /> AI Analytics
               </NavLink>
             </div>
           )}

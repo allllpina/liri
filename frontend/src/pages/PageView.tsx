@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
 import { DragDropContext } from "@hello-pangea/dnd";
 import type { DropResult } from "@hello-pangea/dnd";
@@ -31,19 +31,31 @@ export default function PageView() {
   const canEdit = hasRole(project.my_role, "editor");
   const isOwner = project.my_role === "owner";
 
-  const fetchPage = () => {
-    if (pageId) {
-      pageService
-        .getOne(pageId)
-        .then((res) => setPage(res.data))
-        .catch(console.error);
-    }
-  };
+  const fetchPage = useCallback(() => {
+    if (!pageId) return;
+    pageService
+      .getOne(pageId)
+      .then((res) => setPage(res.data))
+      .catch(console.error);
+  }, [pageId]);
 
   useEffect(() => {
-    setPage(null);
-    setFilterTag(null);
-    fetchPage();
+    if (!pageId) return;
+    let active = true;
+
+    pageService
+      .getOne(pageId)
+      .then((res) => {
+        if (active) {
+          setPage(res.data);
+          setFilterTag(null);
+        }
+      })
+      .catch(console.error);
+
+    return () => {
+      active = false;
+    };
   }, [pageId, globalUpdateTrigger]);
 
   const handlePageUpdate = () => {

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { authService } from "../api/services";
 import { useNavigate, Link } from "react-router-dom";
+import { errorMessage } from "../api/errors";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -28,10 +29,8 @@ export default function RegisterPage() {
       const { data } = await authService.register(formData);
       await login(data.access_token);
       navigate("/");
-    } catch (err: any) {
-      // Виводимо помилку від бекенду (наприклад "User already exists")
-      const msg = err.response?.data?.detail || "Registration failed";
-      setError(msg);
+    } catch (err) {
+      setError(errorMessage(err, "Registration failed"));
     }
   };
 

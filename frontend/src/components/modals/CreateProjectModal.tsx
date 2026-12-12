@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { projectService, authService } from "../../api/services";
 import type { Collaborator, User } from "../../types";
+import { errorMessage } from "../../api/errors";
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -68,7 +69,8 @@ export default function CreateProjectModal({
       const { data } = await authService.getUserById(id);
       setFoundUser(data); // Юзер знайдений!
     } catch (err) {
-      setUserSearchError("User not found (check ID)");
+      console.error(err);
+      setError(errorMessage(err, "User not found (check ID)"));
     }
   };
 
@@ -124,9 +126,9 @@ export default function CreateProjectModal({
 
       onSuccess();
       onClose();
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError("Failed to create project.");
+      setError(errorMessage(err, "Failed to create project."));
     } finally {
       setIsSubmitting(false);
     }

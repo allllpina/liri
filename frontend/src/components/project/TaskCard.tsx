@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Draggable } from "@hello-pangea/dnd";
 import { taskService } from "../../api/services";
 import type { Task } from "../../types";
@@ -26,34 +26,33 @@ export default function TaskCard({
 }: Props) {
   const [task, setTask] = useState<Task | null>(null);
 
-  useEffect(() => {
-    loadTask();
-  }, [taskId, refreshTrigger]);
-
-  const loadTask = () => {
+  const loadTask = useCallback(() => {
     taskService
       .getOne(taskId)
       .then((res) => setTask(res.data))
       .catch(console.error);
-  };
+  }, [taskId]);
+
+  useEffect(() => {
+    loadTask();
+  }, [loadTask, refreshTrigger]);
 
   const handleFieldUpdate = async (
     e: React.MouseEvent | React.ChangeEvent,
     fieldIndex: number,
-    newValue: any,
+    newValue: boolean | string | number,
   ) => {
     e.stopPropagation();
-    if (!canEdit) return;
-    if (!task) return;
-    const updatedFields = JSON.parse(JSON.stringify(task.custom_fields));
+    if (!canEdit || !task) return;
+    const updatedFields = structuredClone(task.custom_fields);
     const field = updatedFields[fieldIndex];
-    if (field.type === "checkbox") field.checked = newValue;
+    if (field.type === "checkbox") field.checked = Boolean(newValue);
     else if (field.type === "dropdown")
       field.index_of_selected = Number(newValue);
     setTask({ ...task, custom_fields: updatedFields });
     try {
       await taskService.update(task.id, { custom_fields: updatedFields });
-    } catch (error) {
+    } catch {
       loadTask();
     }
   };

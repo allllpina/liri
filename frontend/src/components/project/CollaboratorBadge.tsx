@@ -8,10 +8,11 @@ export default function CollaboratorBadge({
   collab: Collaborator;
 }) {
   const [user, setUser] = useState<User | null>(null);
-  const rate = collab.hourly_rate != null ? `, Rate: $${collab.hourly_rate}/h` : "";
+  const rate =
+    collab.hourly_rate != null ? `, Rate: $${collab.hourly_rate}/h` : "";
 
   useEffect(() => {
-    // Отримуємо дані про користувача по ID [cite: 85]
+    // Receiving user data using ID
     authService
       .getUserById(collab.user_id)
       .then((res) => setUser(res.data))

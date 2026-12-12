@@ -28,7 +28,7 @@ export default function TaskDetailModal({
   // --- СТАНИ РЕДАГУВАННЯ ---
   const [editName, setEditName] = useState("");
   const [editDesc, setEditDesc] = useState("");
-  const [editStatus, setEditStatus] = useState<string>("");
+  const [editStatus, setEditStatus] = useState<Task["status"]>("not_done");
   const [editPriority, setEditPriority] = useState<Task["priority"]>(null);
   const [editCustomFields, setEditCustomFields] = useState<CustomField[]>([]);
   const [editTags, setEditTags] = useState<string[]>([]);
@@ -122,7 +122,7 @@ export default function TaskDetailModal({
       await taskService.delete(task.id);
       onUpdate();
       onClose();
-    } catch (e) {
+    } catch {
       alert("Failed to delete");
     }
   };
@@ -149,7 +149,7 @@ export default function TaskDetailModal({
       try {
         await taskService.update(task.id, { custom_fields: newFields });
         onUpdate();
-      } catch (error) {
+      } catch {
         loadTask();
       }
     }
@@ -176,7 +176,7 @@ export default function TaskDetailModal({
       await taskService.update(task.id, {
         name: editName,
         description: editDesc,
-        status: editStatus as any,
+        status: editStatus,
         priority: editPriority,
         custom_fields: editCustomFields,
         tags: editTags,
@@ -187,7 +187,7 @@ export default function TaskDetailModal({
       setIsEditing(false);
       loadTask();
       onUpdate();
-    } catch (e) {
+    } catch {
       alert("Failed to update task");
     }
   };
@@ -312,7 +312,9 @@ export default function TaskDetailModal({
                   <select
                     className="border p-2 rounded w-full bg-white"
                     value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value)}
+                    onChange={(e) =>
+                      setEditStatus(e.target.value as Task["status"])
+                    }
                   >
                     <option value="not_done">Not Done</option>
                     <option value="in_progress">In Progress</option>
