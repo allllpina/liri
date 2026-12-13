@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { projectService, authService } from "../../api/services";
 import type { Project, Collaborator, User, Role } from "../../types";
 import { useAuth } from "../../context/useAuth";
+import { useNotify } from "../toast/notify";
 
 interface Props {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export default function EditProjectModal({
   const [collaborators, setCollaborators] = useState<Collaborator[]>(
     project.collaborators || [],
   );
+  const notify = useNotify();
 
   // Додавання нових учасників
   const [newCollabId, setNewCollabId] = useState("");
@@ -112,12 +114,10 @@ export default function EditProjectModal({
         ...(isOwner ? { collaborators } : {}),
       });
 
-      // 👇 ВІДРАЗУ ОНОВЛЮЄМО СТАН БАТЬКА
       onUpdate(data);
       onClose();
     } catch (err) {
-      console.error(err);
-      alert("Failed to update project");
+      notify.fromError(err, "Failed to update project");
     } finally {
       setIsSubmitting(false);
     }
@@ -128,8 +128,8 @@ export default function EditProjectModal({
       await projectService.delete(project.id);
       onDelete();
       onClose();
-    } catch {
-      alert("Failed to delete project");
+    } catch (err) {
+      notify.fromError(err, "Failed to delete project");
     }
   };
 

@@ -6,7 +6,7 @@ import { refreshAccessToken, setSessionExpiredHandler } from "../api/session";
 import { setAccessToken } from "../api/token";
 import type { User } from "../types";
 import { AuthContext } from "./useAuth";
-
+import { useNotify } from "../components/toast/notify";
 // interface AuthContextType {
 //   user: User | null;
 //   isLoading: boolean;
@@ -19,6 +19,7 @@ import { AuthContext } from "./useAuth";
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const notify = useNotify();
 
   const fetchUser = useCallback(async () => {
     const { data } = await authService.me();
@@ -46,6 +47,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       cancelled = true;
     };
   }, [fetchUser]);
+
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      setUser(null);
+      notify.error("Your session has expired. Please sign in again.");
+    });
+    return () => setSessionExpiredHandler(null);
+  }, [notify]);
 
   // The axios interceptor reports a failed refresh (session expired or revoked).
   useEffect(() => {

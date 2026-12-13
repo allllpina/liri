@@ -1,7 +1,8 @@
 // src/components/modals/TaskDetailModal.tsx
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { taskService } from "../../api/services";
 import type { Task, CustomField, Collaborator } from "../../types";
+import { useNotify } from "../toast/notify";
 
 interface Props {
   isOpen: boolean;
@@ -35,16 +36,9 @@ export default function TaskDetailModal({
   const [tagInput, setTagInput] = useState("");
   const [editCollabIds, setEditCollabIds] = useState<number[]>([]);
   const [editTimeToComplete, setEditTimeToComplete] = useState<string>("");
+  const notify = useNotify();
 
-  useEffect(() => {
-    if (isOpen && taskId) {
-      loadTask();
-      setIsEditing(false);
-      setIsDeleting(false);
-    }
-  }, [isOpen, taskId]);
-
-  const loadTask = async () => {
+  const loadTask = useCallback(async () => {
     if (!taskId) return;
     setIsLoading(true);
     try {
@@ -65,7 +59,15 @@ export default function TaskDetailModal({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [taskId]);
+
+  useEffect(() => {
+    if (isOpen && taskId) {
+      void loadTask();
+      setIsEditing(false);
+      setIsDeleting(false);
+    }
+  }, [isOpen, taskId, loadTask]);
 
   const isChanged = useMemo(() => {
     if (!task) return false;
@@ -122,8 +124,8 @@ export default function TaskDetailModal({
       await taskService.delete(task.id);
       onUpdate();
       onClose();
-    } catch {
-      alert("Failed to delete");
+    } catch (err) {
+      notify.fromError(err, "Failed to delete the task");
     }
   };
 
@@ -150,7 +152,7 @@ export default function TaskDetailModal({
         await taskService.update(task.id, { custom_fields: newFields });
         onUpdate();
       } catch {
-        loadTask();
+        void loadTask();
       }
     }
   };
@@ -185,10 +187,10 @@ export default function TaskDetailModal({
           editStatus === "complete" ? Number(editTimeToComplete) : undefined,
       });
       setIsEditing(false);
-      loadTask();
+      void loadTask();
       onUpdate();
-    } catch {
-      alert("Failed to update task");
+    } catch (err) {
+      notify.fromError(err, "Failed to update task");
     }
   };
 
@@ -260,7 +262,7 @@ export default function TaskDetailModal({
                 <button
                   onClick={() => {
                     setIsEditing(false);
-                    loadTask();
+                    void loadTask();
                   }}
                   className="px-4 py-1.5 text-gray-600 hover:bg-gray-100 rounded-lg text-sm font-medium transition"
                 >

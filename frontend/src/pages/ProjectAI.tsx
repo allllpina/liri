@@ -1,8 +1,9 @@
-import { useEffect, useState, useRef } from "react"; // <-- Додали useRef
+import { useEffect, useState, useRef, useCallback } from "react"; // <-- Додали useRef
 import { useParams } from "react-router-dom";
 import { projectService, taskService } from "../api/services";
 import type { AiEvaluationResponse, Task } from "../types";
 import AIIcon from "../components/icons/AIIcon";
+import { useNotify } from "../components/toast/notify";
 
 interface EnrichedAiTask {
   taskId: string;
@@ -16,18 +17,10 @@ export default function ProjectAI() {
   const [enrichedTasks, setEnrichedTasks] = useState<EnrichedAiTask[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 👇 Використовуємо ref, щоб відстежувати, для якого ID ми вже зробили запит
+  const notify = useNotify();
   const loadedProjectId = useRef<string | null>(null);
 
-  useEffect(() => {
-    // Перевіряємо: якщо є ID і ми його ще НЕ завантажували
-    if (projectId && loadedProjectId.current !== projectId) {
-      loadedProjectId.current = projectId; // Фіксуємо, що почали завантаження
-      loadData();
-    }
-  }, [projectId]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!projectId) return;
     setIsLoading(true);
     try {
@@ -54,11 +47,19 @@ export default function ProjectAI() {
       const fullTasks = await Promise.all(tasksPromises);
       setEnrichedTasks(fullTasks);
     } catch (err) {
-      console.error("AI Load Failed", err);
+      notify.fromError(err, "Failed to load AI evaluation");
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [projectId, notify]);
+
+  useEffect(() => {
+    // Перевіряємо: якщо є ID і ми його ще НЕ завантажували
+    if (projectId && loadedProjectId.current !== projectId) {
+      loadedProjectId.current = projectId; // Фіксуємо, що почали завантаження
+      void loadData();
+    }
+  }, [projectId, loadData]);
 
   if (isLoading)
     return (

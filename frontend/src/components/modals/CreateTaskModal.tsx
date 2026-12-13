@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { taskService } from "../../api/services";
 import type { Collaborator, CustomField } from "../../types";
+import { useNotify } from "../toast/notify";
 
 interface Props {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export default function CreateTaskModal({
   // Теги
   const [tagInput, setTagInput] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const notify = useNotify();
 
   // Колаборатори
   const [selectedCollabIds, setSelectedCollabIds] = useState<number[]>([]);
@@ -132,8 +134,7 @@ export default function CreateTaskModal({
       onSuccess();
       onClose();
     } catch (err) {
-      console.error(err);
-      alert("Failed to create task");
+      notify.fromError(err, "Failed to create task");
     } finally {
       setIsSubmitting(false);
     }

@@ -9,6 +9,7 @@ import CreateBoardModal from "../components/modals/CreateBoardModal";
 import EditPageModal from "../components/modals/EditPageModal";
 import { hasRole } from "../utils/permissions";
 import type { ProjectContextType } from "./ProjectView";
+import { useNotify } from "../components/toast/notify";
 
 export default function PageView() {
   const { pageId } = useParams<{ pageId: string }>();
@@ -24,6 +25,7 @@ export default function PageView() {
 
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [prevPageId, setPrevPageId] = useState(pageId);
+  const notify = useNotify();
 
   if (prevPageId !== pageId) {
     setPrevPageId(pageId);
@@ -95,8 +97,8 @@ export default function PageView() {
         [boardGiverId]: (prev[boardGiverId] || 0) + 1,
         [boardReceiverId]: (prev[boardReceiverId] || 0) + 1,
       }));
-    } catch (error) {
-      console.error("Move failed", error);
+    } catch (err) {
+      notify.fromError(err, "Could not move the task");
       fetchPage();
     }
   };
