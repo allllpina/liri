@@ -70,7 +70,7 @@ services:
 
   auth_migrate:
     build: *auth-build
-    image: lirili-auth
+    image: liri-auth
     # A one-shot job that only touches the database: it gets nothing else.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
@@ -88,7 +88,7 @@ services:
 
   auth_service:
     build: *auth-build
-    image: lirili-auth
+    image: liri-auth
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL in .env}

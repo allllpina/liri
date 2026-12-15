@@ -37,13 +37,9 @@ export default function RegisterPage() {
   return (
     <div className="flex flex-col items-center justify-center h-screen bg-gray-100">
       <div className="mb-8 flex flex-col items-center">
-        <img
-          src="/logo.png"
-          alt="LiriliLarila Logo"
-          className="h-16 w-16 mb-4"
-        />
+        <img src="/logo.png" alt="Liri Logo" className="h-16 w-16 mb-4" />
         <h1 className="text-3xl font-bold tracking-tight text-[#1B5448] font-['Montserrat']">
-          LiriliLarila
+          Liri
         </h1>
       </div>
       <div className="p-8 bg-white rounded shadow-md w-96">
