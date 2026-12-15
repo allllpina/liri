@@ -19,7 +19,7 @@ export default function Header() {
         >
           <img src="/logo.png" alt="Logo" className="h-8 w-8 object-contain" />
           <span className="text-2xl font-bold tracking-tight text-[#1B5448] font-['Montserrat']">
-            LiriliLarila
+            Liri
           </span>
         </Link>
 
