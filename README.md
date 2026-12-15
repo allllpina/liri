@@ -1,5 +1,5 @@
 # Liri — AI-assisted Project Management Platform
-![CI](https://github.com/allllpina/lirili-larila/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/allllpina/liri/actions/workflows/ci.yml/badge.svg)
 
 Liri is a project management platform built around a service-oriented backend architecture. It provides project and task management, collaboration, role-based access control, and project cost tracking.
 
@@ -69,9 +69,17 @@ Planned capabilities include:
 
 These capabilities are planned work and should not be considered available in the current implementation.
 
+## Development guide
+See separate [GitHub Wiki](https://github.com/allllpina/liri/wiki/Development-Guide) page for more information
+
+Copy command:
+```bash
+git clone https://github.com/allllpina/liri.git
+```
+
 ## Documentation
 
-The [GitHub Wiki](https://github.com/allllpina/lirili-larila/wiki) contains the detailed technical documentation, including:
+The [GitHub Wiki](https://github.com/allllpina/liri/wiki) contains the detailed technical documentation, including:
 - System architecture and service responsibilities.
 - Authentication and authorization.
 - Database structure and migrations.
