@@ -38,7 +38,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative bg-white rounded-xl shadow-xl w-full ${maxWidth} p-6`}
+        className={`relative bg-white rounded-xl shadow-xl w-full ${maxWidth} p-6 max-h-[90vh] overflow-y-auto custom-scrollbar`}
       >
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-xl font-bold text-[#1B5448] font-['Montserrat']">

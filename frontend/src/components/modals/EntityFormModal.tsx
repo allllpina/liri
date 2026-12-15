@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import DeleteControl from "../forms/DeleteControl";
 import { useNotify } from "../toast/notify";
 import Modal from "./Modal";
 
@@ -32,14 +33,12 @@ export default function EntityFormModal({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   // Start from the current values every time the dialog opens.
   useEffect(() => {
     if (isOpen) {
       setName(initial?.name ?? "");
       setDescription(initial?.description ?? "");
-      setConfirmingDelete(false);
     }
   }, [isOpen, initial?.name, initial?.description]);
 
@@ -93,36 +92,9 @@ export default function EntityFormModal({
         <div
           className={`pt-2 flex items-center ${onDelete ? "border-t justify-between" : "justify-end"}`}
         >
-          {onDelete &&
-            (confirmingDelete ? (
-              <div className="flex items-center gap-2 bg-red-50 px-2 py-1 rounded border border-red-100">
-                <span className="text-xs text-red-600 font-bold">
-                  Delete {entityName}?
-                </span>
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  className="text-xs bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700 font-bold"
-                >
-                  Yes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmingDelete(false)}
-                  className="text-xs bg-gray-200 text-gray-700 px-2 py-1 rounded hover:bg-gray-300"
-                >
-                  No
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmingDelete(true)}
-                className="text-sm text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 border border-transparent hover:border-red-100"
-              >
-                Delete {entityName}
-              </button>
-            ))}
+          {onDelete && (
+            <DeleteControl entityName={entityName} onConfirm={handleDelete} />
+          )}
 
           <div className="flex gap-2">
             <button
