@@ -7,10 +7,13 @@ export interface User {
   email: string;
 }
 
+export type Role = "owner" | "editor" | "viewer";
+
 export interface Collaborator {
-  usr_id: number;
-  role: string;
-  salary: number;
+  user_id: number;
+  role: string; // job title, not a permission
+  hourly_rate: number | null; // null = hidden from this viewer
+  permission?: "editor" | "viewer";
 }
 
 export interface LoginRequest {
@@ -25,54 +28,56 @@ export interface RegisterRequest {
 }
 
 export interface DeadlineField {
-  type: 'deadline_date';
-  date: string;       // ISO Date string
+  type: "deadline_date";
+  date: string; // ISO Date string
   is_expired: boolean;
 }
 
 export interface CheckboxField {
-  type: 'checkbox';
+  type: "checkbox";
   checked: boolean;
   text: string;
 }
 
 export interface TextField {
-  type: 'text';
+  type: "text";
   text: string;
 }
 
 export interface DropdownField {
-  type: 'dropdown';
+  type: "dropdown";
   elements: string[];
   index_of_selected: number;
 }
 
 // Об'єднуємо всі можливі варіанти в один тип
-export type CustomField = DeadlineField | CheckboxField | TextField | DropdownField;
+export type CustomField =
+  DeadlineField | CheckboxField | TextField | DropdownField;
 
 // --- Project Types ---
-// Згідно з документацією, проекти повертають ID сторінок, а не об'єкти [cite: 487]
+// Згідно з документацією, проекти повертають ID сторінок, а не об'єкти
 export interface Project {
-  _id: string;
-  admin_id: number;
+  id: string;
+  owner_id: number;
   name: string;
   description: string;
   cost: number;
-  page_ids: string[]; 
+  page_ids: string[];
   collaborators: Collaborator[];
+  my_role?: Role;
 }
 
 export interface Page {
-  _id: string;
+  id: string;
   project_id: string;
   name: string;
   description: string;
   cost: number;
-  board_ids: string[]
+  board_ids: string[];
 }
 
 export interface Board {
-  _id: string;
+  id: string;
   project_id: string;
   page_id: string;
   name: string;
@@ -82,29 +87,29 @@ export interface Board {
 }
 
 export interface Task {
-  _id: string;
+  id: string;
   project_id: string;
   board_id: string;
   name: string;
   description: string;
   collaborators: Collaborator[];
-  
-  // Використовуємо літерали для суворої типізації згідно з документацією [cite: 134, 135]
-  priority: 'low' | 'medium' | 'high' | 'None'; 
-  status: 'complete' | 'in progress' | 'not done';
-  
+
+  // Використовуємо літерали для суворої типізації згідно з документацією
+  priority: "low" | "medium" | "high" | null;
+  status: "complete" | "in_progress" | "not_done";
+
   tags: string[];
-  
+
   // Ось тут наш складний масив
-  custom_fields: CustomField[]; 
-  
+  custom_fields: CustomField[];
+
   time_to_complete: number | null;
   cost: number;
 }
 
 // --- FINANCE TYPES ---
 export interface CostBreakdownUser {
-  usr_id: number;
+  user_id: number;
   hourly_rate: number;
   hours_worked: number;
   total_pay: number;
@@ -140,10 +145,26 @@ export interface ProjectCostEvaluation {
 
 export interface AiPrioritizedTask {
   task_id: string;
-  priority: 'low' | 'medium' | 'high' | 'None';  
+  priority: "low" | "medium" | "high" | null;
 }
 
 export interface AiEvaluationResponse {
   prioritized_tasks: AiPrioritizedTask[];
   recommendations: string[];
+}
+
+export interface TokenResponse {
+  access_token: string;
+  token_type: string;
+}
+
+export interface TaskUpdate {
+  name?: string;
+  description?: string;
+  priority?: Task["priority"];
+  status?: Task["status"];
+  tags?: string[];
+  collaborators?: Collaborator[];
+  custom_fields?: CustomField[];
+  time_to_complete?: number | null;
 }

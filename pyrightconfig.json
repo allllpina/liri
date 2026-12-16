@@ -1,0 +1,9 @@
+{
+  "typeCheckingMode": "standard",
+  "venvPath": ".",
+  "venv": ".venv",
+  "executionEnvironments": [
+    { "root": "services/auth" },
+    { "root": "services/projects" },
+  ],
+}

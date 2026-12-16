@@ -1,0 +1,182 @@
+# Local stack. Secrets come from the root .env (never committed). Every service
+# receives ONLY the variables it needs, so a compromised container exposes as little as possible.
+
+x-auth-build: &auth-build
+  context: .
+  dockerfile: services/auth/Dockerfile
+
+# The slim Python images have no curl, so the probe uses the standard library.
+# urlopen raises on 4xx/5xx, so a failing /ready makes the check fail.
+x-python-probe: &python-probe
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 15s
+
+networks:
+  backend:
+
+services:
+  nginx:
+    build: ./infra/nginx
+    ports:
+      - "1313:1313"
+    depends_on:
+      auth_service:
+        condition: service_healthy
+      projects_service:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:1313/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    healthcheck:
+      # 127.0.0.1, not "localhost": nginx:alpine does not listen on IPv6 ([::1]).
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend
+    restart: unless-stopped
+
+  db-users:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    volumes:
+      - db_users_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+    restart: unless-stopped
+
+  auth_migrate:
+    build: *auth-build
+    image: liri-auth
+    # A one-shot job that only touches the database: it gets nothing else.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_HOST: db-users
+      POSTGRES_PORT: "5432"
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db-users:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: "no" # one-shot job: run once and exit
+
+  auth_service:
+    build: *auth-build
+    image: liri-auth
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL in .env}
+      JWT_KEY: ${JWT_KEY:?set JWT_KEY in .env}
+      SESSION_MIDDLEWARE_SECRET: ${SESSION_MIDDLEWARE_SECRET:?set SESSION_MIDDLEWARE_SECRET in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID in .env}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET in .env}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SQL_ECHO: ${SQL_ECHO:-false}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_HOST: db-users
+      POSTGRES_PORT: "5432"
+    healthcheck:
+      <<: *python-probe
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"
+    depends_on:
+      db-users:
+        condition: service_healthy
+      auth_migrate:
+        condition: service_completed_successfully
+    networks:
+      - backend
+    restart: unless-stopped
+
+  projects_service:
+    build:
+      context: .
+      dockerfile: services/projects/Dockerfile
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL in .env}
+      JWT_KEY: ${JWT_KEY:?set JWT_KEY in .env}
+      DATABASE_HOST: db-tasks
+      DATABASE_PORT: "27017"
+      DATABASE_NAME: ${DATABASE_NAME:?set DATABASE_NAME in .env}
+      DATABASE_USER: ${DATABASE_USER:?set DATABASE_USER in .env}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      # Removed in phase 2 together with the Gemini integration.
+      GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:?set GOOGLE_AI_API_KEY in .env}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:?set GOOGLE_MODEL in .env}
+    healthcheck:
+      <<: *python-probe
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"
+    depends_on:
+      db-tasks:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: unless-stopped
+
+  db-tasks:
+    image: mongo:7.0
+    environment:
+      # With these set, the image starts mongod with authentication enabled.
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?set MONGO_ROOT_USER in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
+      # Read by init-app-user.js
+      APP_DB_NAME: ${DATABASE_NAME:?set DATABASE_NAME in .env}
+      APP_DB_USER: ${DATABASE_USER:?set DATABASE_USER in .env}
+      APP_DB_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+    volumes:
+      - db_tasks_data:/data/db
+      - ./infra/mongo/init-app-user.js:/docker-entrypoint-initdb.d/init-app-user.js:ro
+    healthcheck:
+      # Logging in as the app user only works after the init script has run,
+      # so "healthy" really means "ready for the application".
+      test:
+        - CMD-SHELL
+        - mongosh --quiet -u "$$APP_DB_USER" -p "$$APP_DB_PASSWORD" --authenticationDatabase "$$APP_DB_NAME" "$$APP_DB_NAME" --eval "db.runCommand({ping:1}).ok"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db_users_data:
+  db_tasks_data:

@@ -1,0 +1,32 @@
+[project]
+name = "auth"
+version = "0.1.0"
+description = "Authentication service (FastAPI + PostgreSQL)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi[standard]==0.116.1",
+    "pydantic==2.11.7",
+    "pydantic-settings==2.10.1",
+    "sqlalchemy[asyncio]==2.1.9",
+    "asyncpg==0.30.0",
+    "Authlib==1.6.4",
+    "itsdangerous==2.2.0",
+    "python-jose==3.5.0",
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "slowapi>=0.1.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.4.1",
+    "pytest-asyncio==1.1.0",
+    "httpx==0.28.1",
+    "aiosqlite==0.21.0",
+    "ruff==0.12.9",
+]
+
+[tool.uv]
+# Not an installable package: both services have a top-level `app` package,
+# so they must never be installed into the same venv.
+package = false

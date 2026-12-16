@@ -1,0 +1,120 @@
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError
+from pymongo.asynchronous.database import AsyncDatabase
+
+from app.core.security import decode_jwt_token
+from app.db.mongo import get_database
+from app.repositories import (
+    AccessRepository,
+    BoardRepository,
+    PageRepository,
+    ProjectRepository,
+    TaskRepository,
+)
+from app.services.board_service import BoardService
+from app.services.page_service import PageService
+from app.services.project_service import ProjectService
+from app.services.task_service import TaskService
+
+# --- ЗБИРАЄМО РЕПОЗИТОРІЇ ---
+# FastAPI автоматично викличе get_database() і передасть 'db' сюди
+
+
+def get_task_repo(db: AsyncDatabase = Depends(get_database)) -> TaskRepository:
+    return TaskRepository(db)
+
+
+def get_board_repo(db: AsyncDatabase = Depends(get_database)) -> BoardRepository:
+    return BoardRepository(db)
+
+
+def get_page_repo(db: AsyncDatabase = Depends(get_database)) -> PageRepository:
+    return PageRepository(db)
+
+
+def get_project_repo(db: AsyncDatabase = Depends(get_database)) -> ProjectRepository:
+    return ProjectRepository(db)
+
+
+def get_access_repo(db: AsyncDatabase = Depends(get_database)) -> AccessRepository:
+    return AccessRepository(db)
+
+
+# --- ЗБИРАЄМО СЕРВІСИ (Ієрархічно) ---
+
+
+def get_task_service(
+    task_repo: TaskRepository = Depends(get_task_repo),
+    access_repo: AccessRepository = Depends(get_access_repo),
+) -> TaskService:
+    return TaskService(task_repo=task_repo, access_repo=access_repo)
+
+
+def get_board_service(
+    task_repo: TaskRepository = Depends(get_task_repo),
+    board_repo: BoardRepository = Depends(get_board_repo),
+    page_repo: PageRepository = Depends(get_page_repo),
+    access_repo: AccessRepository = Depends(get_access_repo),
+    task_service: TaskService = Depends(get_task_service),
+) -> BoardService:
+    return BoardService(
+        task_repo=task_repo,
+        board_repo=board_repo,
+        page_repo=page_repo,
+        task_service=task_service,
+        access_repo=access_repo,
+    )
+
+
+def get_page_service(
+    page_repo: PageRepository = Depends(get_page_repo),
+    project_repo: ProjectRepository = Depends(get_project_repo),
+    access_repo: AccessRepository = Depends(get_access_repo),
+    board_service: BoardService = Depends(get_board_service),
+) -> PageService:
+    return PageService(
+        page_repo=page_repo,
+        project_repo=project_repo,
+        board_service=board_service,
+        access_repo=access_repo,
+    )
+
+
+def get_project_service(
+    project_repo: ProjectRepository = Depends(get_project_repo),
+    page_repo: PageRepository = Depends(get_page_repo),
+    board_repo: BoardRepository = Depends(get_board_repo),
+    task_repo: TaskRepository = Depends(get_task_repo),
+    access_repo: AccessRepository = Depends(get_access_repo),
+    page_service: PageService = Depends(get_page_service),
+) -> ProjectService:
+    return ProjectService(
+        project_repo=project_repo,
+        page_repo=page_repo,
+        board_repo=board_repo,
+        task_repo=task_repo,
+        page_service=page_service,
+        access_repo=access_repo,
+    )
+
+
+# --- AUTH ---
+
+auth_scheme = HTTPBearer()
+
+
+def get_user_data(
+    credentials: HTTPAuthorizationCredentials = Depends(auth_scheme),
+):
+    """Get user info from the Bearer token in the HTTP Authorization header."""
+    try:
+        return decode_jwt_token(credentials.credentials)
+    except (JWTError, ValueError):
+        # NOTE(roadmap 0.7): decode_jwt_token raises ValueError, not JWTError,
+        # so this handler never fires and a garbage token currently ends in a 500.
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired JWT",
+            headers={"WWW-Authenticate": "Bearer"},
+        )

@@ -1,0 +1,28 @@
+"""Maps domain exceptions to HTTP responses, so routers do not have to."""
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from app.services.exceptions import (
+    BusinessLogicError,
+    NotFoundError,
+    PermissionDeniedError,
+)
+
+_STATUS_BY_EXCEPTION = {
+    NotFoundError: 404,
+    PermissionDeniedError: 403,
+    BusinessLogicError: 400,
+}
+
+
+def _handler(status_code: int):
+    async def handler(request: Request, exc: Exception) -> JSONResponse:
+        return JSONResponse(status_code=status_code, content={"detail": str(exc)})
+
+    return handler
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    for exception_type, status_code in _STATUS_BY_EXCEPTION.items():
+        app.add_exception_handler(exception_type, _handler(status_code))
