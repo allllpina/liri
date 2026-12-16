@@ -1,5 +1,5 @@
 {
-  description = "Dev environment for lirili-larila (Python services + React frontend)";
+  description = "Dev environment for liri-larila (Python services + React frontend)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

@@ -25,14 +25,9 @@ class WSHub:
     def __init__(self):
         self.active_connections: Dict[str, List[WebSocket]] = {}
 
-    async def connect_to_room(self, room: str, websocket: WebSocket):
-        """Adds a connection to the room (the room is created if it does not exist yet)."""
-        await websocket.accept()  # Handshake
-
-        if room not in self.active_connections:
-            self.active_connections[room] = []
-
-        self.active_connections[room].append(websocket)
+    def join_room(self, room: str, websocket: WebSocket) -> None:
+        """Registers an accepted and authenticated connection in the room."""
+        self.active_connections.setdefault(room, []).append(websocket)
 
     def disconnect_from_room(self, room: str, websocket: WebSocket):
         """Removes a connection from the room and deletes the room if it is empty."""

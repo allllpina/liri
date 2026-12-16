@@ -13,6 +13,7 @@ import type {
   ProjectCostEvaluation,
   AiEvaluationResponse,
   TokenResponse,
+  TaskUpdate,
 } from "../types";
 const url = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -29,7 +30,7 @@ export const authService = {
     return api.post("/auth/logout");
   },
 
-  // Отримання поточного юзера [cite: 64]
+  // Отримання поточного юзера
   me: async () => {
     return api.get<User>("/auth/get_current_user");
   },
@@ -40,7 +41,7 @@ export const authService = {
     });
   },
 
-  // Посилання для Google Login (для кнопки) [cite: 60]
+  // Посилання для Google Login (для кнопки)
   googleLoginUrl: `${url}/auth/google/login`,
 };
 
@@ -137,7 +138,7 @@ export const taskService = {
 
   getOne: async (id: string) => projectsApi.get<Task>(`/tasks/${id}`),
 
-  update: async (taskId: string, data: any) =>
+  update: async (taskId: string, data: TaskUpdate) =>
     projectsApi.patch<Task>(`/tasks/${taskId}`, data),
 
   delete: async (taskId: string) =>

@@ -1,8 +1,9 @@
 // src/pages/RegisterPage.tsx
 import { useState } from "react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { authService } from "../api/services";
 import { useNavigate, Link } from "react-router-dom";
+import { errorMessage } from "../api/errors";
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -28,23 +29,17 @@ export default function RegisterPage() {
       const { data } = await authService.register(formData);
       await login(data.access_token);
       navigate("/");
-    } catch (err: any) {
-      // Виводимо помилку від бекенду (наприклад "User already exists")
-      const msg = err.response?.data?.detail || "Registration failed";
-      setError(msg);
+    } catch (err) {
+      setError(errorMessage(err, "Registration failed"));
     }
   };
 
   return (
     <div className="flex flex-col items-center justify-center h-screen bg-gray-100">
       <div className="mb-8 flex flex-col items-center">
-        <img
-          src="/logo.png"
-          alt="LiriliLarila Logo"
-          className="h-16 w-16 mb-4"
-        />
+        <img src="/logo.png" alt="Liri Logo" className="h-16 w-16 mb-4" />
         <h1 className="text-3xl font-bold tracking-tight text-[#1B5448] font-['Montserrat']">
-          LiriliLarila
+          Liri
         </h1>
       </div>
       <div className="p-8 bg-white rounded shadow-md w-96">

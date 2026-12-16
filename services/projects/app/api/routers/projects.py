@@ -1,3 +1,4 @@
+import asyncio
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
@@ -129,34 +130,56 @@ async def get_ai_evaluation(
         raise HTTPException(status_code=400, detail=str(e))
 
 
+AUTH_TIMEOUT = 5.0  # seconds a new connection has to identify itself
+
+
+async def _authenticate(websocket: WebSocket) -> int | None:
+    """The first message must be {"type": "auth", "token": "<access JWT>"}.
+
+    Returns the user id, or None for anything else (bad token, wrong first
+    message, silence, a client that left).
+    """
+    try:
+        message = await asyncio.wait_for(websocket.receive_json(), timeout=AUTH_TIMEOUT)
+        if message.get("type") != "auth":
+            return None
+        return decode_jwt_token(message["token"])["user_data"]["id"]
+    except (
+        asyncio.TimeoutError,
+        WebSocketDisconnect,
+        ValueError,  # invalid token, or text that is not JSON
+        KeyError,  # no "token" / "user_data"
+        TypeError,
+        AttributeError,  # the JSON was not an object
+    ):
+        return None
+
+
 @router.websocket("/ws/projects/{project_id}")
 async def websocket_endpoint(
     websocket: WebSocket,
     project_id: str,
     access_repo: AccessRepository = Depends(get_access_repo),
 ):
-    token = websocket.query_params.get("token")
+    hub = websocket.app.state.SOCKETS
+    await websocket.accept()
 
-    if not token:
-        await websocket.close(code=1008, reason="Missing Token")
-        return
-
-    try:
-        payload = decode_jwt_token(token)
-        user_id = payload.get("user_data", {}).get("id")
-    except ValueError:
-        await websocket.close(code=1008, reason="Invalid Token")
-        return
-
-    role = await access_repo.get_role(project_id, user_id)
+    user_id = await _authenticate(websocket)
+    role = (
+        await access_repo.get_role(project_id, user_id) if user_id is not None else None
+    )
     if role is None:
         await websocket.close(code=1008, reason="Access Denied")
         return
 
-    await websocket.app.state.SOCKETS.connect_to_room(project_id, websocket)
-
+    hub.join_room(
+        project_id, websocket
+    )  # registered BEFORE "ready": no event can slip past
     try:
+        await websocket.send_json({"type": "ready"})
         while True:
-            await websocket.receive_text()
+            await websocket.receive_text()  # we only push; client messages are ignored
     except WebSocketDisconnect:
-        websocket.app.state.SOCKETS.disconnect_from_room(project_id, websocket)
+        pass
+    finally:
+        hub.disconnect_from_room(project_id, websocket)

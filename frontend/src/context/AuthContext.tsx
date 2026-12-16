@@ -1,29 +1,25 @@
 // src/context/AuthContext.tsx
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { authService } from "../api/services";
 import { refreshAccessToken, setSessionExpiredHandler } from "../api/session";
 import { setAccessToken } from "../api/token";
 import type { User } from "../types";
+import { AuthContext } from "./useAuth";
+import { useNotify } from "../components/toast/notify";
+// interface AuthContextType {
+//   user: User | null;
+//   isLoading: boolean;
+//   login: (accessToken: string) => Promise<void>;
+//   logout: () => Promise<void>;
+// }
 
-interface AuthContextType {
-  user: User | null;
-  isLoading: boolean;
-  login: (accessToken: string) => Promise<void>;
-  logout: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+// const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const notify = useNotify();
 
   const fetchUser = useCallback(async () => {
     const { data } = await authService.me();
@@ -51,6 +47,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       cancelled = true;
     };
   }, [fetchUser]);
+
+  useEffect(() => {
+    setSessionExpiredHandler(() => {
+      setUser(null);
+      notify.error("Your session has expired. Please sign in again.");
+    });
+    return () => setSessionExpiredHandler(null);
+  }, [notify]);
 
   // The axios interceptor reports a failed refresh (session expired or revoked).
   useEffect(() => {
@@ -80,8 +84,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) throw new Error("useAuth must be used within AuthProvider");
-  return context;
-};
+// export const useAuth = () => {
+//   const context = useContext(AuthContext);
+//   if (!context) throw new Error("useAuth must be used within AuthProvider");
+//   return context;
+// };

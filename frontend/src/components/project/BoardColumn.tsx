@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Droppable } from "@hello-pangea/dnd";
 import { boardService } from "../../api/services";
@@ -38,13 +38,22 @@ export default function BoardColumn({
   const canEdit = hasRole(project.my_role, "editor");
   const isOwner = project.my_role === "owner";
 
-  const refreshBoard = () => {
+  const refreshBoard = useCallback(() => {
     boardService.getOne(boardId).then((res) => setBoard(res.data));
     setTasksUpdateTrigger((prev) => prev + 1);
-  };
+  }, [boardId]);
 
   useEffect(() => {
-    refreshBoard();
+    let active = true;
+    boardService.getOne(boardId).then((res) => {
+      if (active) {
+        setBoard(res.data);
+        setTasksUpdateTrigger((prev) => prev + 1);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [boardId, refreshTrigger]);
 
   if (!board)

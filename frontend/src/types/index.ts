@@ -55,7 +55,7 @@ export type CustomField =
   DeadlineField | CheckboxField | TextField | DropdownField;
 
 // --- Project Types ---
-// Згідно з документацією, проекти повертають ID сторінок, а не об'єкти [cite: 487]
+// Згідно з документацією, проекти повертають ID сторінок, а не об'єкти
 export interface Project {
   id: string;
   owner_id: number;
@@ -94,7 +94,7 @@ export interface Task {
   description: string;
   collaborators: Collaborator[];
 
-  // Використовуємо літерали для суворої типізації згідно з документацією [cite: 134, 135]
+  // Використовуємо літерали для суворої типізації згідно з документацією
   priority: "low" | "medium" | "high" | null;
   status: "complete" | "in_progress" | "not_done";
 
@@ -156,4 +156,15 @@ export interface AiEvaluationResponse {
 export interface TokenResponse {
   access_token: string;
   token_type: string;
+}
+
+export interface TaskUpdate {
+  name?: string;
+  description?: string;
+  priority?: Task["priority"];
+  status?: Task["status"];
+  tags?: string[];
+  collaborators?: Collaborator[];
+  custom_fields?: CustomField[];
+  time_to_complete?: number | null;
 }

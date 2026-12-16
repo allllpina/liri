@@ -1,8 +1,9 @@
 // src/pages/LoginPage.tsx
 import { useState } from "react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { authService } from "../api/services";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
+import { errorStatus } from "../api/errors";
 
 const OAUTH_ERRORS: Record<string, string> = {
   email_not_verified: "Your Google e-mail address is not verified.",
@@ -27,9 +28,9 @@ export default function LoginPage() {
       const { data } = await authService.login(loginData);
       await login(data.access_token);
       navigate("/");
-    } catch (err: any) {
+    } catch (err) {
       setError(
-        err.response?.status === 429
+        errorStatus(err) === 429
           ? "Too many attempts, try again in a minute"
           : "Invalid credentials",
       );
@@ -39,13 +40,9 @@ export default function LoginPage() {
   return (
     <div className="flex flex-col items-center justify-center h-screen bg-gray-100">
       <div className="mb-8 flex flex-col items-center">
-        <img
-          src="/logo.png"
-          alt="LiriliLarila Logo"
-          className="h-16 w-16 mb-4"
-        />
+        <img src="/logo.png" alt="Liri Logo" className="h-16 w-16 mb-4" />
         <h1 className="text-3xl font-bold tracking-tight text-[#1B5448] font-['Montserrat']">
-          LiriliLarila
+          Liri
         </h1>
       </div>
       <div className="p-8 bg-white rounded shadow-md w-96">

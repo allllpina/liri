@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   useParams,
   Outlet,
@@ -12,7 +12,7 @@ import type { Project } from "../types";
 import CollaboratorBadge from "../components/project/CollaboratorBadge";
 import CreatePageModal from "../components/modals/CreatePageModal";
 import EditProjectModal from "../components/modals/EditProjectModal";
-import GeminiIcon from "../components/icons/GeminiIcon";
+import AIIcon from "../components/icons/AIIcon";
 import { hasRole } from "../utils/permissions";
 
 // Тип контексту, який передається вниз через Outlet
@@ -63,17 +63,28 @@ export default function ProjectView() {
   // Зберігаємо екземпляр сокета
   const socketRef = useRef<SocketService | null>(null);
 
-  const refreshProject = async () => {
+  const refreshProject = useCallback(async () => {
     if (projectId) {
       return projectService
         .getOne(projectId)
         .then((res) => setProject(res.data));
     }
-  };
+  }, [projectId]);
 
   // 1. Початкове завантаження
   useEffect(() => {
-    refreshProject();
+    let active = true;
+    if (projectId) {
+      projectService
+        .getOne(projectId)
+        .then((res) => {
+          if (active) setProject(res.data);
+        })
+        .catch(console.error);
+    }
+    return () => {
+      active = false;
+    };
   }, [projectId]);
 
   // 2. Підключення WebSocket
@@ -81,19 +92,14 @@ export default function ProjectView() {
     if (!projectId) return;
 
     const socket = new SocketService(projectId);
-    socket.connect();
+    void socket.connect();
     socketRef.current = socket;
 
     const unsubscribe = socket.onMessage((msg: WSMessage) => {
-      console.log("⚡️ WS Update:", msg.category, msg.operation);
-
-      // Якщо змінилася структура проекту (сторінки, метадані) - оновлюємо глобальний об'єкт
       if (msg.category === "projects" || msg.category === "pages") {
-        refreshProject();
+        void refreshProject();
       }
 
-      // Для будь-яких змін (в т.ч. всередині дошок) смикаємо тригер
-      // Це змусить PageView і BoardColumn перезапитати свої дані
       setGlobalUpdateTrigger((prev) => prev + 1);
     });
 
@@ -101,7 +107,7 @@ export default function ProjectView() {
       unsubscribe();
       socket.disconnect();
     };
-  }, [projectId]);
+  }, [projectId, refreshProject]);
 
   // Редірект на першу сторінку, якщо ми в корені проекту
   useEffect(() => {
@@ -178,7 +184,7 @@ export default function ProjectView() {
                   `flex items-center gap-2 px-3 py-2 rounded-md text-sm font-bold transition ${isActive ? "bg-gradient-to-r from-blue-600 to-red-500 text-white shadow-md" : "text-gray-600 hover:bg-gray-100 hover:text-blue-600"}`
                 }
               >
-                <GeminiIcon className="w-4 h-4 text-current" /> AI Analytics
+                <AIIcon className="w-4 h-4 text-current" /> AI Analytics
               </NavLink>
             </div>
           )}

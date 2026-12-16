@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
 import { DragDropContext } from "@hello-pangea/dnd";
 import type { DropResult } from "@hello-pangea/dnd";
@@ -9,6 +9,7 @@ import CreateBoardModal from "../components/modals/CreateBoardModal";
 import EditPageModal from "../components/modals/EditPageModal";
 import { hasRole } from "../utils/permissions";
 import type { ProjectContextType } from "./ProjectView";
+import { useNotify } from "../components/toast/notify";
 
 export default function PageView() {
   const { pageId } = useParams<{ pageId: string }>();
@@ -22,8 +23,15 @@ export default function PageView() {
     Record<string, number>
   >({});
 
-  // 👇 ДОДАНО: Стан для фільтрації
   const [filterTag, setFilterTag] = useState<string | null>(null);
+  const [prevPageId, setPrevPageId] = useState(pageId);
+  const notify = useNotify();
+
+  if (prevPageId !== pageId) {
+    setPrevPageId(pageId);
+    setFilterTag(null);
+    setPage(null);
+  }
 
   const { refreshProject, project, globalUpdateTrigger } =
     useOutletContext<ProjectContextType>();
@@ -31,19 +39,30 @@ export default function PageView() {
   const canEdit = hasRole(project.my_role, "editor");
   const isOwner = project.my_role === "owner";
 
-  const fetchPage = () => {
-    if (pageId) {
-      pageService
-        .getOne(pageId)
-        .then((res) => setPage(res.data))
-        .catch(console.error);
-    }
-  };
+  const fetchPage = useCallback(() => {
+    if (!pageId) return;
+    pageService
+      .getOne(pageId)
+      .then((res) => setPage(res.data))
+      .catch(console.error);
+  }, [pageId]);
 
   useEffect(() => {
-    setPage(null);
-    setFilterTag(null);
-    fetchPage();
+    if (!pageId) return;
+    let active = true;
+
+    pageService
+      .getOne(pageId)
+      .then((res) => {
+        if (active) {
+          setPage(res.data);
+        }
+      })
+      .catch(console.error);
+
+    return () => {
+      active = false;
+    };
   }, [pageId, globalUpdateTrigger]);
 
   const handlePageUpdate = () => {
@@ -78,8 +97,8 @@ export default function PageView() {
         [boardGiverId]: (prev[boardGiverId] || 0) + 1,
         [boardReceiverId]: (prev[boardReceiverId] || 0) + 1,
       }));
-    } catch (error) {
-      console.error("Move failed", error);
+    } catch (err) {
+      notify.fromError(err, "Could not move the task");
       fetchPage();
     }
   };
@@ -151,7 +170,6 @@ export default function PageView() {
                 refreshTrigger={
                   (boardRefreshTriggers[boardId] || 0) + globalUpdateTrigger
                 }
-                // 👇 ПЕРЕДАЄМО ФІЛЬТРИ ВНИЗ
                 filterTag={filterTag}
                 onTagClick={(tag) => setFilterTag(tag)}
               />

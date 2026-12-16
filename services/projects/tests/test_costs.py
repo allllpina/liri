@@ -8,6 +8,7 @@ from tests.helpers import (
     create_page,
     create_project,
     create_task,
+    project_socket,
 )
 
 
@@ -87,8 +88,7 @@ def test_write_responses_carry_no_cost(client, costed):
 
 
 def test_websocket_events_carry_no_cost(client, costed, bob_token):
-    url = f"/ws/projects/{costed['project']}?token={bob_token}"
-    with client.websocket_connect(url) as ws:
+    with project_socket(client, costed["project"], bob_token) as ws:
         client.patch(
             f"/tasks/{costed['task']}",
             headers=costed["headers"]["owner"],
