@@ -1,4 +1,4 @@
-from app.api.routers import projects as projects_router
+from app.api import ws_auth
 from tests.helpers import (
     FakeSocket,
     create_page,
@@ -30,7 +30,7 @@ def test_ws_rejects_an_unknown_project(client, alice_token):
 
 
 def test_ws_rejects_a_connection_that_never_authenticates(client, alice, monkeypatch):
-    monkeypatch.setattr(projects_router, "AUTH_TIMEOUT", 0.2)
+    monkeypatch.setattr(ws_auth, "AUTH_TIMEOUT", 0.2)
     project = create_project(client, alice)
     expect_rejected(client, project["id"])  # silence
 
