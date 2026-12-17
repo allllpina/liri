@@ -18,6 +18,18 @@ class JobRepository:
         data = await self.collection.find_one({"_id": job_id})
         return JobDocument.model_validate(data) if data else None
 
+    async def claim(self, job_id: str) -> bool:
+        """queued -> running, atomically. False if someone else already took the job.
+
+        A task can be delivered twice (e.g. after a worker crash); only one
+        delivery may run the job.
+        """
+        result = await self.collection.update_one(
+            {"_id": job_id, "status": "queued"},
+            {"$set": {"status": "running", "updated_at": datetime.now(UTC)}},
+        )
+        return result.modified_count > 0
+
     async def update(self, job_id: str, update_data: dict) -> bool:
         update_data = {**update_data, "updated_at": datetime.now(UTC)}
         result = await self.collection.update_one(

@@ -16,7 +16,7 @@ settings = get_worker_settings()
 celery_app = Celery(
     "liri",
     broker=settings.redis_url.get_secret_value(),
-    include=[],  # task modules are added here as they appear (e.g. "app.jobs.tasks")
+    include=["app.jobs.tasks"],
 )
 
 celery_app.conf.update(
