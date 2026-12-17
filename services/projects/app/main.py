@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import register_exception_handlers
 from app.api.middleware import RequestContextMiddleware
-from app.api.routers import boards, health, pages, projects, tasks
+from app.api.routers import boards, health, jobs, pages, projects, tasks
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.indexes import ensure_indexes
@@ -52,6 +52,7 @@ app.include_router(pages.router)
 app.include_router(boards.router)
 app.include_router(tasks.router)
 app.include_router(health.router)
+app.include_router(jobs.router)
 
 
 @app.get("/")
