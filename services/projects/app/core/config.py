@@ -12,11 +12,17 @@ _ENV_FILE_CONFIG = SettingsConfigDict(
 )
 
 
-class Settings(BaseSettings):
+class _MongoSettings(BaseSettings):
+    """The MongoDB connection: shared by the API and the worker."""
+
     database_host: str
     database_port: int
     database_name: SecretStr
+    database_user: SecretStr | None = None  # None = connect without authentication
+    database_password: SecretStr | None = None
 
+
+class Settings(_MongoSettings):
     frontend_url: str
 
     jwt_key: SecretStr
@@ -26,9 +32,6 @@ class Settings(BaseSettings):
 
     google_ai_api_key: SecretStr
     google_model: str
-
-    database_user: SecretStr | None = None  # None = connect without authentication
-    database_password: SecretStr | None = None
 
     log_level: str = "INFO"
 
@@ -46,9 +49,9 @@ class Settings(BaseSettings):
     )
 
 
-class WorkerSettings(BaseSettings):
+class WorkerSettings(_MongoSettings):
     """What the ai_worker container needs, and nothing more: it does not get the
-    JWT key, the Google keys or the database password of the API."""
+    JWT key, the frontend URL or the Google keys of the API."""
 
     redis_url: SecretStr
     log_level: str = "INFO"

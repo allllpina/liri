@@ -16,7 +16,7 @@ ALLOWED = {
     "repositories": {"db", "domain", "core"},
     "schemas": {"db", "domain"},
     "services": {"repositories", "schemas", "domain", "db", "core", "storage"},
-    "jobs": {"core", "db", "repositories", "storage", "domain"},
+    "jobs": {"core", "db", "repositories", "storage", "domain", "realtime"},
     "ai": {"schemas", "db", "core"},
     "realtime": {"core"},
     "storage": {"core"},
