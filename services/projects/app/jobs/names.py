@@ -1,0 +1,6 @@
+"""Celery task names, shared by the API (which sends them by name, without
+importing the task code) and by the worker (which registers them)."""
+
+TASK_NAMES: dict[str, str] = {
+    "hello": "jobs.hello",
+}

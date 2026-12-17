@@ -28,4 +28,11 @@ celery_app.conf.update(
     enable_utc=True,
     # Redis may start after the worker: keep trying instead of exiting.
     broker_connection_retry_on_startup=True,
+    broker_connection_timeout=2,
+    task_publish_retry_policy={
+        "max_retries": 2,
+        "interval_start": 0,
+        "interval_step": 0.2,
+        "interval_max": 0.5,
+    },
 )
