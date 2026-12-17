@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -12,6 +13,7 @@ from app.db.indexes import ensure_indexes
 from app.db.migrations import run_migrations
 from app.db.mongo import close_mongo_connection, connect_to_mongo, db_manager
 from app.realtime.hub import WSHub
+from app.realtime.subscriber import listen_for_events
 
 
 @asynccontextmanager
@@ -21,8 +23,14 @@ async def lifespan(app: FastAPI):
     await ensure_indexes(db_manager.db)
 
     app.state.SOCKETS = WSHub()
+    # Live updates from the worker. Not awaited: it runs for the life of the app.
+    listener = asyncio.create_task(
+        listen_for_events(settings.redis_url.get_secret_value(), app.state.SOCKETS)
+    )
     yield
 
+    listener.cancel()
+    await asyncio.gather(listener, return_exceptions=True)
     await close_mongo_connection()
 
 
