@@ -103,7 +103,7 @@ class ProjectDocument(BaseModel):
     my_role: Role | None = None  # computed per request, never stored
 
 
-# Celery Jobs
+# Redis Jobs
 JobType = Literal["hello"]  # more types arrive with the AI features
 JobStatus = Literal["queued", "running", "succeeded", "failed"]
 

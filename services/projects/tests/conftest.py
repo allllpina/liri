@@ -30,6 +30,7 @@ os.environ.update(
         "S3_ENDPOINT_URL": "http://localhost:3900",
         "S3_ACCESS_KEY": "test-access-key",
         "S3_SECRET_KEY": "test-secret-key",
+        "REDIS_URL": "redis://:test-password@localhost:6379/0",
     }
 )
 
