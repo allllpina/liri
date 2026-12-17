@@ -177,6 +177,11 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+      DATABASE_HOST: db-tasks
+      DATABASE_PORT: "27017"
+      DATABASE_NAME: ${DATABASE_NAME:?set DATABASE_NAME in .env}
+      DATABASE_USER: ${DATABASE_USER:?set DATABASE_USER in .env}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
     healthcheck:
       # "inspect ping" exits non-zero when the worker does not answer.
       test:
@@ -188,6 +193,8 @@ services:
       start_period: 30s
     depends_on:
       redis:
+        condition: service_healthy
+      db-tasks:
         condition: service_healthy
     networks:
       - backend
