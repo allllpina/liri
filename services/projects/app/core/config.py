@@ -55,7 +55,8 @@ class WorkerSettings(_MongoSettings):
 
     redis_url: SecretStr
     log_level: str = "INFO"
-
+    # How long a job may run before the worker stops it.
+    job_timeout_seconds: int = 300
     model_config = _ENV_FILE_CONFIG
 
 

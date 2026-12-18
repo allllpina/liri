@@ -3,6 +3,7 @@
 Knows nothing about Celery, so it can be tested with plain fakes.
 """
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -32,7 +33,12 @@ def job_updated_event(job: JobDocument) -> dict:
 
 
 async def run_job(
-    job_id: str, repo: JobRepository, publish: Publish, work: Work
+    job_id: str,
+    repo: JobRepository,
+    publish: Publish,
+    work: Work,
+    *,
+    timeout: float,
 ) -> None:
     if not await repo.claim(job_id):
         logger.info("Job %s is not queued (missing or taken): skipping", job_id)
@@ -52,7 +58,16 @@ async def run_job(
         await save(progress=progress)
 
     try:
-        result = await work(job, report_progress)
+        async with asyncio.timeout(timeout):
+            result = await work(job, report_progress)
+    except TimeoutError:
+        logger.error("Job %s timed out after %ss", job_id, timeout)
+        await save(
+            status="failed",
+            error="The job took too long and was stopped.",
+            finished_at=datetime.now(UTC),
+        )
+        return
     except Exception:
         # An isolation boundary: whatever the work raises, the job must end up
         # "failed" instead of staying "running" forever. The details go to the

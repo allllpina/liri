@@ -34,13 +34,13 @@ class FakeRepo:
         return True
 
 
-def run(repo, work, job_id="j1"):
+def run(repo, work, job_id="j1", timeout=5):
     events: list[dict] = []
 
     async def publish(event: dict) -> None:
         events.append(event)
 
-    asyncio.run(run_job(job_id, repo, publish, work))
+    asyncio.run(run_job(job_id, repo, publish, work, timeout=timeout))
     return events
 
 
@@ -113,3 +113,17 @@ def test_hello_reports_progress_and_returns_a_message(monkeypatch):
 
     assert reported == [25, 50, 75]
     assert "j1" in result["message"]
+
+
+def test_a_job_that_runs_too_long_is_stopped_and_marked_failed():
+    async def work(job, report_progress):
+        await asyncio.sleep(10)  # far longer than the timeout
+        return {}
+
+    repo = FakeRepo()
+    events = run(repo, work, timeout=0.05)  # must return, not hang
+
+    assert repo.doc["status"] == "failed"
+    assert "too long" in repo.doc["error"]
+    assert repo.doc["finished_at"] is not None
+    assert events[-1]["status"] == "failed"

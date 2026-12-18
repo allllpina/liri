@@ -33,7 +33,13 @@ async def _execute(job_id: str, work: Work) -> None:
     redis = Redis.from_url(settings.redis_url.get_secret_value())
     try:
         repo = JobRepository(mongo.get_database(db_name))
-        await run_job(job_id, repo, partial(publish_event, redis), work)
+        await run_job(
+            job_id,
+            repo,
+            partial(publish_event, redis),
+            work,
+            timeout=settings.job_timeout_seconds,
+        )
     finally:
         await redis.aclose()
         mongo.close()
