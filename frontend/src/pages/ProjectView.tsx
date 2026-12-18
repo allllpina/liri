@@ -7,7 +7,11 @@ import {
   useLocation,
 } from "react-router-dom";
 import { projectService, pageService } from "../api/services";
-import { SocketService, type WSMessage } from "../api/socket";
+import {
+  projectSocket,
+  type SocketService,
+  type WSMessage,
+} from "../api/socket";
 import type { Project } from "../types";
 import CollaboratorBadge from "../components/project/CollaboratorBadge";
 import CreatePageModal from "../components/modals/CreatePageModal";
@@ -61,7 +65,7 @@ export default function ProjectView() {
   const [isEditProjectOpen, setIsEditProjectOpen] = useState(false);
 
   // Зберігаємо екземпляр сокета
-  const socketRef = useRef<SocketService | null>(null);
+  const socketRef = useRef<SocketService<WSMessage> | null>(null);
 
   const refreshProject = useCallback(async () => {
     if (projectId) {
@@ -91,7 +95,7 @@ export default function ProjectView() {
   useEffect(() => {
     if (!projectId) return;
 
-    const socket = new SocketService(projectId);
+    const socket = projectSocket(projectId);
     void socket.connect();
     socketRef.current = socket;
 

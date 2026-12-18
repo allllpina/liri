@@ -1,5 +1,6 @@
 import { refreshAccessToken } from "./session";
 import { getAccessToken, isTokenExpired } from "./token";
+import type { JobStatus } from "../types";
 
 // Same origin by default (see the gateway); VITE_API_BASE_URL is an optional override.
 const WS_BASE_URL = (
@@ -9,25 +10,35 @@ const WS_BASE_URL = (
 const RECONNECT_DELAY_MS = 3000;
 const POLICY_VIOLATION = 1008; // the server's answer to a bad token or no access
 
+/** A change somebody made in a project (the project socket). */
 export interface WSMessage {
   operation: "create" | "edit" | "delete" | "move";
   category: "projects" | "pages" | "boards" | "tasks";
   content: unknown;
 }
 
-type MessageHandler = (message: WSMessage) => void;
+/** A background job changed state (the user socket). The result is not in the
+ *  message: read it with jobService.get(job_id). */
+export interface JobUpdatedMessage {
+  type: "job_updated";
+  job_id: string;
+  status: JobStatus;
+  progress: number;
+  project_id: string | null;
+  error: string | null;
+}
 
-export class SocketService {
-  private readonly projectId: string;
+export class SocketService<T> {
+  private readonly path: string;
   private socket: WebSocket | null = null;
-  private handlers: MessageHandler[] = [];
+  private handlers: ((message: T) => void)[] = [];
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private isIntentionalClose = false;
   private connecting = false;
   private rejectedOnce = false;
 
-  constructor(projectId: string) {
-    this.projectId = projectId;
+  constructor(path: string) {
+    this.path = path;
   }
 
   public async connect(forceRefresh = false): Promise<void> {
@@ -48,9 +59,7 @@ export class SocketService {
   }
 
   private open(token: string): void {
-    const socket = new WebSocket(
-      `${WS_BASE_URL}/api/v1/ws/projects/${this.projectId}`,
-    );
+    const socket = new WebSocket(`${WS_BASE_URL}/api/v1${this.path}`);
     this.socket = socket;
 
     // The token travels in the FIRST message, never in the URL: URLs end up in
@@ -67,7 +76,7 @@ export class SocketService {
         return;
       }
 
-      this.handlers.forEach((handler) => handler(parsed as WSMessage));
+      this.handlers.forEach((handler) => handler(parsed as T));
     };
 
     socket.onclose = (event: CloseEvent) => {
@@ -88,7 +97,7 @@ export class SocketService {
     };
   }
 
-  public onMessage(handler: MessageHandler): () => void {
+  public onMessage(handler: (message: T) => void): () => void {
     this.handlers.push(handler);
     return () => {
       this.handlers = this.handlers.filter((h) => h !== handler);
@@ -101,3 +110,11 @@ export class SocketService {
     this.socket?.close();
   }
 }
+
+/** Live changes inside one project. */
+export const projectSocket = (projectId: string) =>
+  new SocketService<WSMessage>(`/ws/projects/${projectId}`);
+
+/** Events that belong to the signed-in user, not to a project (job updates). */
+export const userSocket = () =>
+  new SocketService<JobUpdatedMessage>("/ws/user");
