@@ -168,3 +168,21 @@ export interface TaskUpdate {
   custom_fields?: CustomField[];
   time_to_complete?: number | null;
 }
+
+// --- Background jobs ---
+export type JobType = "hello";
+export type JobStatus = "queued" | "running" | "succeeded" | "failed";
+
+export interface Job {
+  id: string;
+  type: JobType;
+  status: JobStatus;
+  project_id: string | null;
+  progress: number; // 0-100
+  result: Record<string, unknown> | null;
+  error: string | null;
+  tokens: { input: number; output: number };
+  created_at: string;
+  updated_at: string;
+  finished_at: string | null;
+}
