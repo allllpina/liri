@@ -20,15 +20,6 @@ jobs:
         working-directory: services/auth
 
     services:
-      redis:
-        image: redis:7.4-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
       postgres:
         image: postgres:16-alpine
         env:
@@ -43,9 +34,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
@@ -81,6 +72,15 @@ jobs:
       run:
         working-directory: services/projects
     services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
       mongo:
         image: mongo:7.0
         ports:
@@ -91,9 +91,9 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
@@ -120,8 +120,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -146,6 +146,6 @@ jobs:
               file: infra/nginx/Dockerfile,
             }
     steps:
-      - uses: actions/checkout@v4
-      - name: Build ${{ matrix.service }}
+      - uses: actions/checkout@v7
+      - name: Build ${{ matrix.name }}
         run: docker build -f ${{ matrix.file }} ${{ matrix.context }}
