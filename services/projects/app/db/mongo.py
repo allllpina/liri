@@ -1,9 +1,9 @@
 import logging
 
-import motor.motor_asyncio
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 
 from app.core.config import get_settings
+from app.db.client import create_mongo_client
 
 settings = get_settings()
 logger = logging.getLogger(__name__)
@@ -26,17 +26,12 @@ async def connect_to_mongo():
     """Called ONCE when FastAPI starts."""
     logger.info("Connecting to MongoDB...")
     db_name = settings.database_name.get_secret_value()
-
-    auth = {}
-    if settings.database_user and settings.database_password:
-        auth = {
-            "username": settings.database_user.get_secret_value(),
-            "password": settings.database_password.get_secret_value(),
-            "authSource": db_name,  # the app user lives in the application database
-        }
-
-    db_manager.client = motor.motor_asyncio.AsyncIOMotorClient(
-        settings.database_host, settings.database_port, **auth
+    db_manager.client = create_mongo_client(
+        settings.database_host,
+        settings.database_port,
+        db_name,
+        user=settings.database_user,
+        password=settings.database_password,
     )
     db_manager.db = db_manager.client.get_database(db_name)
     logger.info("Connected to MongoDB!")

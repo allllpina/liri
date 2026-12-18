@@ -5,14 +5,17 @@ from pymongo.asynchronous.database import AsyncDatabase
 
 from app.core.security import decode_jwt_token
 from app.db.mongo import get_database
+from app.jobs.queue import CeleryJobQueue
 from app.repositories import (
     AccessRepository,
     BoardRepository,
+    JobRepository,
     PageRepository,
     ProjectRepository,
     TaskRepository,
 )
 from app.services.board_service import BoardService
+from app.services.job_service import JobQueue, JobService
 from app.services.page_service import PageService
 from app.services.project_service import ProjectService
 from app.services.task_service import TaskService
@@ -39,6 +42,14 @@ def get_project_repo(db: AsyncDatabase = Depends(get_database)) -> ProjectReposi
 
 def get_access_repo(db: AsyncDatabase = Depends(get_database)) -> AccessRepository:
     return AccessRepository(db)
+
+
+def get_job_repo(db: AsyncDatabase = Depends(get_database)) -> JobRepository:
+    return JobRepository(db)
+
+
+def get_job_queue() -> JobQueue:
+    return CeleryJobQueue()
 
 
 # --- ЗБИРАЄМО СЕРВІСИ (Ієрархічно) ---
@@ -97,6 +108,14 @@ def get_project_service(
         page_service=page_service,
         access_repo=access_repo,
     )
+
+
+def get_job_service(
+    job_repo: JobRepository = Depends(get_job_repo),
+    access_repo: AccessRepository = Depends(get_access_repo),
+    queue: JobQueue = Depends(get_job_queue),
+) -> JobService:
+    return JobService(job_repo=job_repo, access_repo=access_repo, queue=queue)
 
 
 # --- AUTH ---

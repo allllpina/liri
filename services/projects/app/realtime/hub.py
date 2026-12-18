@@ -3,12 +3,23 @@ import logging
 from typing import Dict, List, Literal
 
 from fastapi import WebSocket
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 logger = logging.getLogger(__name__)
 
 # A slow client must not hold up the HTTP request that triggered the event.
 SEND_TIMEOUT = 2.0
+
+
+class WSJobUpdated(BaseModel):
+    """A background job changed state. For the result, clients read GET /jobs/{id}."""
+
+    type: Literal["job_updated"]
+    job_id: str
+    status: str
+    progress: int
+    project_id: str | None = None
+    error: str | None = None
 
 
 class WSOperation(BaseModel):
@@ -19,8 +30,12 @@ class WSOperation(BaseModel):
     content: dict
 
 
+# Every message the hub is willing to send.
+_MESSAGE = TypeAdapter(WSOperation | WSJobUpdated)
+
+
 class WSHub:
-    """WebSocket rooms: one room per project."""
+    """WebSocket rooms: one per project, and one per user."""
 
     def __init__(self):
         self.active_connections: Dict[str, List[WebSocket]] = {}
@@ -44,7 +59,7 @@ class WSHub:
         must not turn a successful request into an error.
         """
         try:
-            payload = WSOperation.model_validate(message).model_dump()
+            payload = _MESSAGE.validate_python(message).model_dump()
         except ValidationError:
             logger.exception("Refusing to broadcast a malformed event: %r", message)
             return
@@ -65,3 +80,8 @@ class WSHub:
                 exc_info=True,
             )
             self.disconnect_from_room(room, websocket)
+
+
+def user_room(user_id: int) -> str:
+    """The room of one user's own connection (jobs have no project yet)."""
+    return f"user:{user_id}"

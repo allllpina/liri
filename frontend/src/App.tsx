@@ -12,6 +12,7 @@ import ProjectView from "./pages/ProjectView";
 import PageView from "./pages/PageView";
 import ProjectAI from "./pages/ProjectAI";
 import OAuthCallbackPage from "./pages/OAuthCallbackPage";
+import { JobEventsProvider } from "./context/JobEventsContext";
 
 const PrivateRoute = () => {
   const { user, isLoading } = useAuth();
@@ -24,7 +25,13 @@ const PrivateRoute = () => {
 
   // Якщо юзер залогінений -> показуємо Layout (з Хедером)
   // Всі дочірні роути (Dashboard, ProjectView) будуть всередині Layout
-  return user ? <Layout /> : <Navigate to="/login" />;
+  return user ? (
+    <JobEventsProvider>
+      <Layout />
+    </JobEventsProvider>
+  ) : (
+    <Navigate to="/login" />
+  );
 };
 
 function App() {
