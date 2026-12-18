@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
-from typing import Optional
+from typing import Literal, Optional
 
+from pymongo import ReturnDocument
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.db.models import JobDocument
@@ -36,3 +37,37 @@ class JobRepository:
             {"_id": job_id}, {"$set": update_data}
         )
         return result.matched_count > 0
+
+    async def fail_stale(
+        self,
+        status: Literal["queued", "running"],
+        *,
+        before: datetime,
+        error: str,
+    ) -> list[JobDocument]:
+        """Fails every job that sits in `status` and has not changed since `before`.
+
+        Each job is closed atomically with the same condition, so one that moved on
+        in the meantime is left alone. Returns the jobs that were failed.
+        """
+        stale = {"status": status, "updated_at": {"$lt": before}}
+        ids = [doc["_id"] async for doc in self.collection.find(stale, {"_id": 1})]
+
+        failed = []
+        for job_id in ids:
+            now = datetime.now(UTC)
+            doc = await self.collection.find_one_and_update(
+                {"_id": job_id, **stale},
+                {
+                    "$set": {
+                        "status": "failed",
+                        "error": error,
+                        "updated_at": now,
+                        "finished_at": now,
+                    }
+                },
+                return_document=ReturnDocument.AFTER,
+            )
+            if doc:
+                failed.append(JobDocument.model_validate(doc))
+        return failed

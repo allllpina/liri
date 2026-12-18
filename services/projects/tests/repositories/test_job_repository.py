@@ -1,20 +1,20 @@
 import asyncio
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.db.client import create_mongo_client
 from app.repositories import JobRepository
 from tests.conftest import MONGO_HOST, MONGO_PORT, TEST_DB_NAME
 
 
-def _job(job_id: str, status: str = "queued") -> dict:
-    now = datetime.now(UTC)
+def _job(job_id: str, status: str = "queued", age: timedelta = timedelta()) -> dict:
+    changed = datetime.now(UTC) - age
     return {
         "_id": job_id,
         "type": "hello",
         "status": status,
         "user_id": 1,
-        "created_at": now,
-        "updated_at": now,
+        "created_at": changed,
+        "updated_at": changed,
     }
 
 
@@ -62,3 +62,36 @@ def test_update_refreshes_updated_at_and_reports_unknown_jobs():
         )
 
     assert with_repo(scenario) == (50, True, False)
+
+
+def test_fail_stale_closes_only_overdue_jobs_in_the_given_status():
+    hour = timedelta(hours=1)
+
+    async def scenario(repo):
+        await repo.create(_job("old-running", "running", age=hour))
+        await repo.create(_job("fresh-running", "running"))
+        await repo.create(_job("old-queued", "queued", age=hour))
+        await repo.create(_job("old-done", "succeeded", age=hour))
+
+        cutoff = datetime.now(UTC) - timedelta(minutes=10)
+        failed = await repo.fail_stale("running", before=cutoff, error="gone")
+        statuses = {
+            job_id: (await repo.get_by_id(job_id)).status
+            for job_id in ("old-running", "fresh-running", "old-queued", "old-done")
+        }
+        again = await repo.fail_stale("running", before=cutoff, error="gone")
+        done = await repo.get_by_id("old-running")
+        return [j.id for j in failed], statuses, again, done.error, done.finished_at
+
+    ids, statuses, again, error, finished_at = with_repo(scenario)
+
+    assert ids == ["old-running"]
+    assert statuses == {
+        "old-running": "failed",
+        "fresh-running": "running",  # still alive
+        "old-queued": "queued",  # another status: not touched by this call
+        "old-done": "succeeded",  # finished jobs are never touched
+    }
+    assert again == []  # nothing left to close
+    assert error == "gone"
+    assert finished_at is not None

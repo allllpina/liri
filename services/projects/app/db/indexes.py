@@ -6,7 +6,7 @@ INDEXES: dict[str, list[str]] = {
     "pages": ["project_id"],
     "boards": ["page_id", "project_id"],
     "tasks": ["board_id", "project_id"],
-    "jobs": ["user_id", "project_id"],
+    "jobs": ["user_id", "project_id", "status"],
 }
 
 

@@ -57,6 +57,8 @@ class WorkerSettings(_MongoSettings):
     log_level: str = "INFO"
     # How long a job may run before the worker stops it.
     job_timeout_seconds: int = 300
+    # How long a job may wait in the queue before it is given up on.
+    job_queue_ttl_seconds: int = 3600
     model_config = _ENV_FILE_CONFIG
 
 

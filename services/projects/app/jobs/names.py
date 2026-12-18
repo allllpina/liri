@@ -4,3 +4,6 @@ importing the task code) and by the worker (which registers them)."""
 TASK_NAMES: dict[str, str] = {
     "hello": "jobs.hello",
 }
+
+# A maintenance task, not a job type: nobody enqueues it, Celery beat does.
+REAP_TASK_NAME = "jobs.reap_stuck"
