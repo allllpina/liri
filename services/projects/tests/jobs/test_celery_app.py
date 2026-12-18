@@ -1,8 +1,9 @@
 from app.jobs.celery_app import celery_app
+from tests.conftest import REDIS_URL
 
 
 def test_celery_uses_the_configured_broker():
-    assert celery_app.conf.broker_url == "redis://:test-password@localhost:6379/0"
+    assert celery_app.conf.broker_url == REDIS_URL
 
 
 def test_celery_keeps_results_out_of_redis():
