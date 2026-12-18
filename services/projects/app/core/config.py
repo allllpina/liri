@@ -59,6 +59,11 @@ class WorkerSettings(_MongoSettings):
     job_timeout_seconds: int = 300
     # How long a job may wait in the queue before it is given up on.
     job_queue_ttl_seconds: int = 3600
+    # Start rate of tasks for this worker (Celery syntax: "30/m", "2/s").
+    job_rate_limit: str = "30/m"
+    # How often the worker looks for jobs that were left behind.
+    job_reap_interval_seconds: int = 60
+
     model_config = _ENV_FILE_CONFIG
 
 
