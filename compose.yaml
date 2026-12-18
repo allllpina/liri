@@ -170,9 +170,10 @@ services:
       - -A
       - app.jobs.celery_app
       - worker
-      - --concurrency=2
+      - -B # beat inside the worker: runs the reaper. One worker container only.
       - --hostname=worker@%h
       - --loglevel=INFO
+    stop_grace_period: 90s # on shutdown a running job gets time to finish
     # Only what the worker needs: no JWT key, no Google keys, no DB password.
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
