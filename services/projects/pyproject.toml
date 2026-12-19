@@ -5,7 +5,7 @@ description = "Projects, pages, boards and tasks service (FastAPI + MongoDB)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi[standard]==0.116.1",
-    "pydantic==2.11.7",
+    "pydantic==2.14.4",
     "pydantic-settings==2.10.1",
     "motor==3.7.1",
     "pymongo==4.14.1",
