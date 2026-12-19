@@ -42,8 +42,8 @@ def usage(input_tokens=11, output_tokens=7) -> AIMessage:
     )
 
 
-def ask(model, translate=lambda exc: None, method=None):
-    llm = LangChainLLM(model, translate_error=translate, structured_method=method)
+def ask(model, translate=lambda exc: None, options=None):
+    llm = LangChainLLM(model, translate_error=translate, structured_options=options)
     return asyncio.run(llm.generate_structured(system="SYS", user="USR", schema=Answer))
 
 
@@ -64,17 +64,6 @@ def test_instructions_and_data_travel_as_separate_messages():
     assert model.messages == [("system", "SYS"), ("human", "USR")]
     assert model.requested["schema"] is Answer
     assert model.requested["include_raw"] is True
-
-
-def test_the_structured_method_is_passed_only_when_configured():
-    answer = {"raw": usage(), "parsed": Answer(x=1), "parsing_error": None}
-    plain, tuned = StubModel(answer), StubModel(answer)
-
-    ask(plain)
-    ask(tuned, method="json_schema")
-
-    assert "method" not in plain.requested
-    assert tuned.requested["method"] == "json_schema"
 
 
 def test_missing_usage_counts_as_zero_tokens():
@@ -147,3 +136,15 @@ def test_the_translator_may_also_say_permanent():
 )
 def test_parse_retry_after(value, expected):
     assert parse_retry_after(value) == expected
+
+
+def test_structured_output_options_are_passed_to_the_model():
+    answer = {"raw": usage(), "parsed": Answer(x=1), "parsing_error": None}
+    plain, tuned = StubModel(answer), StubModel(answer)
+
+    ask(plain)
+    ask(tuned, options={"method": "json_schema", "strict": True})
+
+    assert "method" not in plain.requested
+    assert tuned.requested["method"] == "json_schema"
+    assert tuned.requested["strict"] is True

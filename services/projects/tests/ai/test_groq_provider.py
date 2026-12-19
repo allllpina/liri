@@ -11,34 +11,34 @@ from app.ai.llm import LLMError, LLMOutputError, LLMRateLimitError, LLMTransient
 from tests.ai.helpers import Answer, make_settings
 
 
-def completion(arguments: str, prompt_tokens=11, completion_tokens=7) -> dict:
+def completion(content: str, prompt_tokens=11, completion_tokens=7) -> dict:
+    """A chat completion whose text is the structured answer (json_schema mode)."""
+    message = {"role": "assistant", "content": content}
+    return _completion(message, "stop", prompt_tokens, completion_tokens)
+
+
+def tool_completion(arguments: str) -> dict:
     """A chat completion where the model called the structured-output function."""
+    call = {
+        "id": "call-1",
+        "type": "function",
+        "function": {"name": "Answer", "arguments": arguments},
+    }
+    message = {"role": "assistant", "content": None, "tool_calls": [call]}
+    return _completion(message, "tool_calls", 11, 7)
+
+
+def _completion(message: dict, finish_reason: str, prompt: int, completed: int) -> dict:
     return {
         "id": "cmpl-1",
         "object": "chat.completion",
         "created": 0,
-        "model": "test-groq-model",
-        "choices": [
-            {
-                "index": 0,
-                "finish_reason": "tool_calls",
-                "message": {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "call-1",
-                            "type": "function",
-                            "function": {"name": "Answer", "arguments": arguments},
-                        }
-                    ],
-                },
-            }
-        ],
+        "model": "openai/gpt-oss-20b",
+        "choices": [{"index": 0, "finish_reason": finish_reason, "message": message}],
         "usage": {
-            "prompt_tokens": prompt_tokens,
-            "completion_tokens": completion_tokens,
-            "total_tokens": prompt_tokens + completion_tokens,
+            "prompt_tokens": prompt,
+            "completion_tokens": completed,
+            "total_tokens": prompt + completed,
         },
     }
 
@@ -88,6 +88,47 @@ def test_the_request_carries_the_configured_model_and_limits():
     assert body["model"] == "some-model"
     assert body["max_tokens"] == 777
     assert requests[0].headers["authorization"] == "Bearer test-groq-key"
+
+
+def test_the_answer_is_requested_as_a_strict_json_schema():
+    _, requests = ask(respond(200, completion('{"x": 5}')))
+
+    body = json.loads(requests[0].content)
+    schema = body["response_format"]["json_schema"]
+    assert body["response_format"]["type"] == "json_schema"
+    assert schema["strict"] is True
+    assert schema["schema"]["additionalProperties"] is False
+    assert "tools" not in body
+
+
+def test_strict_mode_is_not_claimed_for_a_model_that_lacks_it():
+    """langchain-groq drops strict for models outside its list, so do we."""
+    _, requests = ask(
+        respond(200, completion('{"x": 5}')), groq_model="some-other-model"
+    )
+
+    schema = json.loads(requests[0].content)["response_format"]["json_schema"]
+    assert "strict" not in schema
+
+
+def test_function_calling_can_be_chosen_instead():
+    result, requests = ask(
+        respond(200, tool_completion('{"x": 5}')),
+        groq_structured_method="function_calling",
+    )
+
+    body = json.loads(requests[0].content)
+    assert result.parsed == Answer(x=5)
+    assert "tools" in body
+    assert "response_format" not in body
+
+
+def test_the_reasoning_effort_comes_from_the_settings():
+    _, low = ask(respond(200, completion('{"x": 5}')))
+    _, high = ask(respond(200, completion('{"x": 5}')), llm_reasoning_effort="high")
+
+    assert json.loads(low[0].content)["reasoning_effort"] == "low"
+    assert json.loads(high[0].content)["reasoning_effort"] == "high"
 
 
 def test_instructions_and_data_are_separate_messages():

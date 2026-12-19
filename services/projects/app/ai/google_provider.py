@@ -51,11 +51,13 @@ def create_google_llm(
     assert (
         settings.google_model and settings.google_ai_api_key
     )  # checked by the factory
-    # No temperature: newer Gemini models deprecate it, so the default is kept.
+    # Temperature is not set: langchain-google-genai leaves it out for Gemini 3+
+    # models, which are tuned for their default.
     model = ChatGoogleGenerativeAI(
         model=settings.google_model,
         api_key=settings.google_ai_api_key,
         max_output_tokens=settings.llm_max_output_tokens,
+        reasoning_effort=settings.llm_reasoning_effort,
         timeout=settings.llm_timeout_seconds,
         max_retries=0,  # retries are ours: they must respect the delay and the job timeout
         client_args=client_args,

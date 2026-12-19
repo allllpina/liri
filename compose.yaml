@@ -187,9 +187,11 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-groq}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-}
-      GROQ_STRUCTURED_METHOD: ${GROQ_STRUCTURED_METHOD:-function_calling}
+      GROQ_STRUCTURED_METHOD: ${GROQ_STRUCTURED_METHOD:-json_schema}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
       GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:-}
       GOOGLE_MODEL: ${GOOGLE_MODEL:-}
+
     healthcheck:
       # "inspect ping" exits non-zero when the worker does not answer.
       test:

@@ -19,10 +19,16 @@ def test_google_is_chosen_by_the_setting():
     assert type(llm._model).__name__ == "ChatGoogleGenerativeAI"
 
 
-def test_the_groq_structured_method_comes_from_the_settings():
-    llm = factory.create_llm(make_settings(groq_structured_method="json_schema"))
+def test_groq_asks_for_a_strict_json_schema_by_default():
+    llm = factory.create_llm(make_settings())
 
-    assert llm._structured_method == "json_schema"
+    assert llm._structured_options == {"method": "json_schema", "strict": True}
+
+
+def test_the_groq_structured_method_comes_from_the_settings():
+    llm = factory.create_llm(make_settings(groq_structured_method="function_calling"))
+
+    assert llm._structured_options == {"method": "function_calling"}
 
 
 @pytest.mark.parametrize(

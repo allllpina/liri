@@ -13,6 +13,7 @@ _ENV_FILE_CONFIG = SettingsConfigDict(
 
 LlmProvider = Literal["groq", "google"]
 GroqStructuredMethod = Literal["function_calling", "json_schema", "json_mode"]
+ReasoningEffort = Literal["low", "medium", "high"]
 
 
 class _MongoSettings(BaseSettings):
@@ -74,11 +75,15 @@ class WorkerSettings(_MongoSettings):
     llm_timeout_seconds: float = 60
     # Reasoning models spend part of this budget on thinking, so keep it generous.
     llm_max_output_tokens: int = 2048
+    # How much the model thinks before answering. Thinking tokens are billed and
+    # counted against the limits, and Gemini 4 thinks "high" unless told otherwise.
+    llm_reasoning_effort: ReasoningEffort = "low"
     groq_api_key: SecretStr | None = None
     groq_model: str | None = None
-    # How Groq is asked for structured output; not every model supports every
-    # method, so this is configurable instead of guessed.
-    groq_structured_method: GroqStructuredMethod = "function_calling"
+    # How Groq is asked for structured output. json_schema runs in strict mode
+    # (constrained decoding) on openai/gpt-oss-20b and -120b; other models may
+    # need another method, so this is configurable.
+    groq_structured_method: GroqStructuredMethod = "json_schema"
     google_ai_api_key: SecretStr | None = None
     google_model: str | None = None
 

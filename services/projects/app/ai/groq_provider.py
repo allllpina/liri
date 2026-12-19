@@ -36,13 +36,15 @@ def create_groq_llm(
         model=settings.groq_model,
         api_key=settings.groq_api_key,
         temperature=0,
+        reasoning_effort=settings.llm_reasoning_effort,
         max_tokens=settings.llm_max_output_tokens,
         timeout=settings.llm_timeout_seconds,
         max_retries=0,  # retries are ours: they must respect Retry-After and the job timeout
         http_async_client=http_async_client,
     )
+    options: dict[str, Any] = {"method": settings.groq_structured_method}
+    if settings.groq_structured_method == "json_schema":
+        options["strict"] = True  # honoured by gpt-oss models, ignored by others
     return LangChainLLM(
-        model,
-        translate_error=translate_groq_error,
-        structured_method=settings.groq_structured_method,
+        model, translate_error=translate_groq_error, structured_options=options
     )

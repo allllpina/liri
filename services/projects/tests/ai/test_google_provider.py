@@ -83,6 +83,33 @@ def test_the_request_uses_the_configured_model_key_and_token_limit():
     assert config["maxOutputTokens"] == 777
 
 
+def test_the_request_goes_to_the_chosen_model_as_a_json_schema_request():
+    _, requests = ask(respond(200, generated('{"x": 5}')))
+
+    config = json.loads(requests[0].content)["generationConfig"]
+    assert requests[0].url.path.endswith("/models/gemini-4-hydrogen:generateContent")
+    assert config["responseMimeType"] == "application/json"
+    assert config["responseJsonSchema"]["required"] == ["x"]
+
+
+def test_the_thinking_level_comes_from_the_settings():
+    _, low = ask(respond(200, generated('{"x": 5}')))
+    _, high = ask(respond(200, generated('{"x": 5}')), llm_reasoning_effort="high")
+
+    low_config = json.loads(low[0].content)["generationConfig"]["thinkingConfig"]
+    high_config = json.loads(high[0].content)["generationConfig"]["thinkingConfig"]
+    assert low_config["thinking_level"] == "LOW"
+    assert high_config["thinking_level"] == "HIGH"
+
+
+def test_no_temperature_is_sent_to_gemini_4():
+    """Gemini 3+ keeps its own default; this guards against us setting one."""
+    _, requests = ask(respond(200, generated('{"x": 5}')))
+
+    config = json.loads(requests[0].content)["generationConfig"]
+    assert "temperature" not in config
+
+
 def test_instructions_are_kept_apart_from_the_data():
     _, requests = ask(respond(200, generated('{"x": 5}')))
 

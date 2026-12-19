@@ -20,19 +20,18 @@ class LangChainLLM:
         model: BaseChatModel,
         *,
         translate_error: ErrorTranslator,
-        structured_method: str | None = None,
+        structured_options: dict[str, Any] | None = None,
     ):
         self._model = model
         self._translate_error = translate_error
-        self._structured_method = structured_method
+        self._structured_options = structured_options or {}
 
     async def generate_structured[T: BaseModel](
         self, *, system: str, user: str, schema: type[T]
     ) -> LLMResult[T]:
-        options: dict[str, Any] = {"include_raw": True}
-        if self._structured_method:
-            options["method"] = self._structured_method
-        runnable = self._model.with_structured_output(schema, **options)
+        runnable = self._model.with_structured_output(
+            schema, include_raw=True, **self._structured_options
+        )
 
         try:
             answer = await runnable.ainvoke([("system", system), ("human", user)])
