@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -10,6 +10,9 @@ _ENV_FILE_CONFIG = SettingsConfigDict(
     env_file_encoding="utf-8",
     extra="ignore",
 )
+
+LlmProvider = Literal["groq", "google"]
+GroqStructuredMethod = Literal["function_calling", "json_schema", "json_mode"]
 
 
 class _MongoSettings(BaseSettings):
@@ -63,6 +66,21 @@ class WorkerSettings(_MongoSettings):
     job_rate_limit: str = "30/m"
     # How often the worker looks for jobs that were left behind.
     job_reap_interval_seconds: int = 60
+
+    # The language model. Only the worker talks to it, and only the selected
+    # provider needs its key and model (checked by app.ai.factory.create_llm,
+    # so jobs that need no model, like "hello", run without any LLM settings).
+    llm_provider: LlmProvider = "groq"
+    llm_timeout_seconds: float = 60
+    # Reasoning models spend part of this budget on thinking, so keep it generous.
+    llm_max_output_tokens: int = 2048
+    groq_api_key: SecretStr | None = None
+    groq_model: str | None = None
+    # How Groq is asked for structured output; not every model supports every
+    # method, so this is configurable instead of guessed.
+    groq_structured_method: GroqStructuredMethod = "function_calling"
+    google_ai_api_key: SecretStr | None = None
+    google_model: str | None = None
 
     model_config = _ENV_FILE_CONFIG
 
