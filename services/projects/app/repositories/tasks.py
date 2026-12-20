@@ -35,6 +35,10 @@ class TaskRepository:
         )
         return result.matched_count > 0
 
+    async def get_by_project_id(self, project_id: str) -> list[TaskDocument]:
+        cursor = self.collection.find({"project_id": project_id})
+        return [TaskDocument.model_validate(doc) async for doc in cursor]
+
     async def get_by_board_id(self, board_id: str) -> list[TaskDocument]:
         cursor = self.collection.find({"board_id": board_id})
         return [TaskDocument.model_validate(doc) async for doc in cursor]
