@@ -154,6 +154,14 @@ class ProjectSnapshot(BaseModel):
             task for page in self.pages for board in page.boards for task in board.tasks
         ]
 
+    def tasks_to_prioritize(self) -> list[SnapshotTask]:
+        """The tasks that still need a priority: not set by a person, not finished."""
+        return [
+            task
+            for task in self.tasks()
+            if task.priority is None and task.status != "complete"
+        ]
+
     def task_ids_by_ref(self) -> dict[str, str]:
         """Maps the aliases a model answers with back to real task ids."""
         return {task.ref: task.id for task in self.tasks()}

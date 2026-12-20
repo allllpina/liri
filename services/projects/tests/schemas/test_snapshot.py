@@ -206,3 +206,16 @@ def test_a_project_without_pages_gives_an_empty_snapshot():
         "project": "Website",
         "description": "Redo the site",
     }
+
+
+def test_only_unprioritized_unfinished_tasks_need_a_priority():
+    result = snapshot(
+        [
+            task("a"),
+            task("b", priority="low"),
+            task("c", status="complete"),
+            task("d", status="in_progress"),
+        ]
+    )
+
+    assert [t.id for t in result.tasks_to_prioritize()] == ["a", "d"]
