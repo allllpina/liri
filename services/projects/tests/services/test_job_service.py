@@ -105,3 +105,22 @@ def test_an_unknown_job_is_not_found():
     service, _, _ = make_service()
     with pytest.raises(NotFoundError):
         asyncio.run(service.get_job("missing", user_id=1))
+
+
+def test_a_jobs_input_is_stored_with_it():
+    service, repo, _ = make_service()
+
+    job = asyncio.run(
+        service.create_job(JobCreate(type="hello"), 1, job_input={"snapshot": {"a": 1}})
+    )
+
+    assert repo.jobs[job.id]["input"] == {"snapshot": {"a": 1}}
+    assert job.input == {"snapshot": {"a": 1}}
+
+
+def test_a_job_has_no_input_unless_given_one():
+    service, _, _ = make_service()
+
+    job = asyncio.run(service.create_job(JobCreate(type="hello"), 1))
+
+    assert job.input is None

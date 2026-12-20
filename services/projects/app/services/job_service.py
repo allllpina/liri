@@ -28,7 +28,9 @@ class JobService:
         self.access_repo = access_repo
         self.queue = queue
 
-    async def create_job(self, data: JobCreate, user_id: int) -> JobDocument:
+    async def create_job(
+        self, data: JobCreate, user_id: int, *, job_input: dict | None = None
+    ) -> JobDocument:
         """Stores a queued job and hands it to the queue; the work happens in the worker."""
         if data.project_id:
             await ensure_role(self.access_repo, user_id, data.project_id, "editor")
@@ -41,6 +43,7 @@ class JobService:
                 "status": "queued",
                 "project_id": data.project_id,
                 "user_id": user_id,
+                "input": job_input,
                 "progress": 0,
                 "tokens": {"input": 0, "output": 0},
                 "created_at": now,

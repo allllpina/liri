@@ -83,3 +83,26 @@ def test_a_dead_queue_gives_503_and_a_failed_job(client, alice, mongo_db):
     assert resp.status_code == 503
     stored = mongo_db["jobs"].find_one({})
     assert stored["status"] == "failed"
+
+
+def test_the_jobs_input_is_never_sent_to_the_client(client, alice, mongo_db, queue):
+    from datetime import UTC, datetime
+
+    now = datetime.now(UTC)
+    mongo_db["jobs"].insert_one(
+        {
+            "_id": "with-input",
+            "type": "hello",
+            "status": "succeeded",
+            "user_id": 1,
+            "input": {"snapshot": "PRIVATE-PROJECT-TEXT"},
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
+
+    resp = client.get("/jobs/with-input", headers=alice)
+
+    assert resp.status_code == 200
+    assert "input" not in resp.json()
+    assert "PRIVATE-PROJECT-TEXT" not in resp.text
