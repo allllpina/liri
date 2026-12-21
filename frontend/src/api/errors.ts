@@ -18,7 +18,10 @@ export function errorMessage(
   if (status === 429) return "Too many requests. Please wait a moment.";
   if (status >= 500)
     return "Something went wrong on our side. Please try again.";
-  if ((status === 400 || status === 409) && typeof data?.detail === "string") {
+  if (
+    (status === 400 || status === 409 || status === 413) &&
+    typeof data?.detail === "string"
+  ) {
     return data.detail;
   }
   return fallback;
