@@ -11,7 +11,6 @@ import type {
   Board,
   Task,
   ProjectCostEvaluation,
-  AiEvaluationResponse,
   TokenResponse,
   TaskUpdate,
   JobType,
@@ -78,11 +77,6 @@ export const projectService = {
   getCostEvaluation: async (projectId: string) =>
     projectsApi.get<ProjectCostEvaluation>(
       `/projects/${projectId}/cost-report`,
-    ),
-
-  getAiEvaluation: async (projectId: string) =>
-    projectsApi.post<AiEvaluationResponse>(
-      `/projects/${projectId}/ai-evaluation`,
     ),
 };
 
