@@ -14,10 +14,15 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from celery.contrib.testing.worker import start_worker
 
+from app.ai.llm import LLMRateLimitError
+from app.ai.prioritization import PrioritizationAnswer, PriorityItem
 from app.jobs import hello as hello_module
+from app.jobs import tasks as tasks_module
 from app.jobs.celery_app import celery_app
 from app.jobs.tasks import reap_stuck_jobs_task
 from app.realtime.pubsub import EVENTS_CHANNEL
+from tests.api.test_jobs_api import project_with_tasks
+from tests.fakes import FakeLLM
 from tests.helpers import ALICE, make_token
 
 
@@ -127,3 +132,81 @@ def test_a_job_that_a_dead_worker_left_behind_is_closed_and_announced(
     job = client.get("/jobs/orphan", headers=alice).json()
     assert job["status"] == "failed"
     assert job["error"] == messages[0]["error"]
+
+
+def worker_uses(monkeypatch, llm):
+    """The worker runs in this process, so replacing the factory is enough."""
+    monkeypatch.setattr(tasks_module, "create_llm", lambda settings: llm)
+
+
+def test_prioritization_travels_from_the_api_through_the_worker_to_a_proposal(
+    client, alice, worker, monkeypatch
+):
+    project_id, (fix, docs, release) = project_with_tasks(
+        client,
+        alice,
+        [
+            {"name": "Fix login"},
+            {"name": "Write docs"},
+            {"name": "Release", "priority": "high"},
+        ],
+    )
+    items = [PriorityItem(ref="t1", priority="high", reason="Blocks users")]
+    items.append(PriorityItem(ref="t2", priority="low", reason="Can wait"))
+    llm = FakeLLM([PrioritizationAnswer(items=items)])
+    worker_uses(monkeypatch, llm)
+
+    with user_socket(client) as ws:
+        response = client.post(
+            "/jobs",
+            headers=alice,
+            json={"type": "prioritize", "project_id": project_id},
+        )
+        assert response.status_code == 202
+        job_id = response.json()["job_id"]
+        messages = read_until_finished(ws)
+
+    assert [(m["status"], m["progress"]) for m in messages] == [
+        ("running", 0),
+        ("running", 10),
+        ("running", 20),
+        ("running", 70),
+        ("running", 90),
+        ("succeeded", 100),
+    ]
+    job = client.get(f"/jobs/{job_id}", headers=alice).json()
+    assert job["status"] == "succeeded"
+    assert job["tokens"] == {"input": 10, "output": 5}
+    assert "input" not in job
+    # The proposal speaks in real task ids, and leaves the person's priority alone.
+    proposal = job["result"]
+    assert proposal["kind"] == "prioritization"
+    assert [(i["task_id"], i["priority"]) for i in proposal["items"]] == [
+        (fix, "high"),
+        (docs, "low"),
+    ]
+    assert release not in {i["task_id"] for i in proposal["items"]}
+    # The model saw the project text, but no real id.
+    prompt = llm.calls[0]["user"]
+    assert "Fix login" in prompt and fix not in prompt and project_id not in prompt
+
+
+def test_a_busy_model_fails_the_job_with_a_message_for_the_user(
+    client, alice, worker, monkeypatch
+):
+    project_id, _ = project_with_tasks(client, alice, [{"name": "Fix login"}])
+    worker_uses(monkeypatch, FakeLLM([LLMRateLimitError("slow", retry_after=30)]))
+
+    with user_socket(client) as ws:
+        job_id = client.post(
+            "/jobs",
+            headers=alice,
+            json={"type": "prioritize", "project_id": project_id},
+        ).json()["job_id"]
+        messages = read_until_finished(ws)
+
+    assert messages[-1]["status"] == "failed"
+    assert "busy right now" in messages[-1]["error"]
+    job = client.get(f"/jobs/{job_id}", headers=alice).json()
+    assert job["status"] == "failed" and job["result"] is None
+    assert job["error"] == messages[-1]["error"]

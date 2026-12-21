@@ -1,12 +1,19 @@
 import asyncio
+from typing import get_args
 
 import pytest
 
 from app.core.exceptions import QueueUnavailableError
-from app.db.models import JobDocument
+from app.db.models import JobDocument, JobType
 from app.schemas.jobs import JobCreate
-from app.services.exceptions import NotFoundError, PermissionDeniedError
-from app.services.job_service import JobService
+from app.services.exceptions import (
+    BusinessLogicError,
+    InputTooLargeError,
+    NotFoundError,
+    PermissionDeniedError,
+)
+from app.services.job_service import JOB_ROLES, PROJECT_JOBS, JobService
+from tests.schemas.test_snapshot import snapshot, task
 
 
 class FakeJobRepo:
@@ -45,10 +52,27 @@ class FakeQueue:
         self.enqueued.append((job_id, job_type))
 
 
-def make_service(roles=None, queue=None):
+class FakeSnapshots:
+    """Takes the snapshot of a project that has the given tasks."""
+
+    def __init__(self, tasks=None, error: Exception | None = None):
+        tasks = [task("a"), task("b")] if tasks is None else tasks
+        self.snapshot = snapshot(tasks)
+        self.error = error
+        self.calls: list[str] = []
+
+    async def build(self, project_id: str):
+        self.calls.append(project_id)
+        if self.error:
+            raise self.error
+        return self.snapshot
+
+
+def make_service(roles=None, queue=None, snapshots=None):
     repo = FakeJobRepo()
     queue = queue or FakeQueue()
-    service = JobService(repo, FakeAccessRepo(roles or {}), queue)
+    snapshots = snapshots or FakeSnapshots()
+    service = JobService(repo, FakeAccessRepo(roles or {}), queue, snapshots)
     return service, repo, queue
 
 
@@ -107,20 +131,84 @@ def test_an_unknown_job_is_not_found():
         asyncio.run(service.get_job("missing", user_id=1))
 
 
-def test_a_jobs_input_is_stored_with_it():
-    service, repo, _ = make_service()
+def prioritize(project_id="p1"):
+    return JobCreate(type="prioritize", project_id=project_id)
 
-    job = asyncio.run(
-        service.create_job(JobCreate(type="hello"), 1, job_input={"snapshot": {"a": 1}})
+
+def test_a_prioritize_job_carries_a_snapshot_of_the_project_as_its_input():
+    snapshots = FakeSnapshots()
+    service, repo, queue = make_service(
+        roles={("p1", 1): "editor"}, snapshots=snapshots
     )
 
-    assert repo.jobs[job.id]["input"] == {"snapshot": {"a": 1}}
-    assert job.input == {"snapshot": {"a": 1}}
+    job = asyncio.run(service.create_job(prioritize(), 1))
+
+    assert snapshots.calls == ["p1"]
+    assert job.input == {"snapshot": snapshots.snapshot.model_dump()}
+    assert repo.jobs[job.id]["input"] == job.input
+    assert queue.enqueued == [(job.id, "prioritize")]
 
 
-def test_a_job_has_no_input_unless_given_one():
+def test_a_prioritize_job_needs_a_project():
+    snapshots = FakeSnapshots()
+    service, repo, queue = make_service(snapshots=snapshots)
+
+    with pytest.raises(BusinessLogicError, match="needs a project_id"):
+        asyncio.run(service.create_job(JobCreate(type="prioritize"), 1))
+
+    assert repo.jobs == {} and queue.enqueued == [] and snapshots.calls == []
+
+
+def test_a_viewer_cannot_prioritize_and_the_project_is_not_even_read():
+    snapshots = FakeSnapshots()
+    service, repo, _ = make_service(roles={("p1", 1): "viewer"}, snapshots=snapshots)
+
+    with pytest.raises(PermissionDeniedError):
+        asyncio.run(service.create_job(prioritize(), 1))
+
+    assert snapshots.calls == [] and repo.jobs == {}
+
+
+def test_a_stranger_cannot_prioritize():
     service, _, _ = make_service()
+
+    with pytest.raises(PermissionDeniedError):
+        asyncio.run(service.create_job(prioritize(), 1))
+
+
+def test_nothing_to_prioritize_is_refused_and_nothing_is_queued():
+    finished = [task("a", priority="high"), task("b", status="complete")]
+    service, repo, queue = make_service(
+        roles={("p1", 1): "editor"}, snapshots=FakeSnapshots(finished)
+    )
+
+    with pytest.raises(BusinessLogicError, match="no tasks to prioritize"):
+        asyncio.run(service.create_job(prioritize(), 1))
+
+    assert repo.jobs == {} and queue.enqueued == []
+
+
+def test_a_project_too_large_for_the_model_is_refused_and_nothing_is_queued():
+    snapshots = FakeSnapshots(error=InputTooLargeError("too large"))
+    service, repo, queue = make_service(
+        roles={("p1", 1): "editor"}, snapshots=snapshots
+    )
+
+    with pytest.raises(InputTooLargeError):
+        asyncio.run(service.create_job(prioritize(), 1))
+
+    assert repo.jobs == {} and queue.enqueued == []
+
+
+def test_a_job_that_needs_no_project_data_takes_no_snapshot():
+    snapshots = FakeSnapshots()
+    service, _, _ = make_service(snapshots=snapshots)
 
     job = asyncio.run(service.create_job(JobCreate(type="hello"), 1))
 
-    assert job.input is None
+    assert snapshots.calls == [] and job.input is None
+
+
+def test_every_job_type_has_a_required_role_and_project_jobs_are_known_types():
+    assert set(JOB_ROLES) == set(get_args(JobType))
+    assert PROJECT_JOBS <= set(get_args(JobType))

@@ -39,6 +39,10 @@ class Settings(_MongoSettings):
 
     log_level: str = "INFO"
 
+    # The most a project snapshot may cost a model, in estimated tokens. The default
+    # fits Groq's free tier (8K tokens per minute, shared by input and output).
+    ai_input_max_tokens: int = 3500
+
     # Object storage (any S3-compatible server)
     s3_endpoint_url: str
     s3_access_key: SecretStr

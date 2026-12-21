@@ -146,6 +146,7 @@ services:
       # Removed in phase 2 together with the Gemini integration.
       GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:?set GOOGLE_AI_API_KEY in .env}
       GOOGLE_MODEL: ${GOOGLE_MODEL:?set GOOGLE_MODEL in .env}
+      AI_INPUT_MAX_TOKENS: ${AI_INPUT_MAX_TOKENS:-3500}
     healthcheck:
       <<: *python-probe
       test:
