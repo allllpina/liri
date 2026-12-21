@@ -104,7 +104,7 @@ class ProjectDocument(BaseModel):
 
 
 # Redis Jobs
-JobType = Literal["hello"]  # more types arrive with the AI features
+JobType = Literal["hello", "prioritize"]  # more types arrive with the AI features
 JobStatus = Literal["queued", "running", "succeeded", "failed"]
 
 
