@@ -95,6 +95,15 @@ def test_a_good_answer_becomes_a_proposal_with_real_ids():
     assert (result.input_tokens, result.output_tokens) == (10, 5)
 
 
+def test_each_proposed_item_carries_the_task_name_for_display():
+    result = run(FakeLLM([GOOD]))
+
+    assert [(i.task_id, i.task_name) for i in result.proposal.items] == [
+        ("id-a", "Fix login"),
+        ("id-b", "Write docs"),
+    ]
+
+
 def test_priorities_set_by_a_person_and_finished_tasks_are_never_proposed():
     everything = answer(("t1", "high"), ("t2", "low"), ("t3", "low"), ("t4", "high"))
 

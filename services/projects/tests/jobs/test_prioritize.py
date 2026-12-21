@@ -65,9 +65,9 @@ def test_the_result_is_the_proposal_and_the_tokens_are_reported():
     result, reporter = run(FakeLLM([answer()]))
 
     assert result["kind"] == "prioritization"
-    assert [(i["task_id"], i["priority"]) for i in result["items"]] == [
-        ("id-a", "high"),
-        ("id-b", "low"),
+    assert [(i["task_id"], i["task_name"], i["priority"]) for i in result["items"]] == [
+        ("id-a", "Fix login", "high"),
+        ("id-b", "Write docs", "low"),
     ]
     assert result["skipped_task_ids"] == []
     assert reporter.tokens == [(10, 5)]

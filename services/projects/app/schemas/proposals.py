@@ -14,6 +14,7 @@ from app.db.models import Priority
 
 class PriorityProposal(BaseModel):
     task_id: str
+    task_name: str
     priority: Priority
     reason: str
 

@@ -181,9 +181,12 @@ def test_prioritization_travels_from_the_api_through_the_worker_to_a_proposal(
     # The proposal speaks in real task ids, and leaves the person's priority alone.
     proposal = job["result"]
     assert proposal["kind"] == "prioritization"
-    assert [(i["task_id"], i["priority"]) for i in proposal["items"]] == [
-        (fix, "high"),
-        (docs, "low"),
+
+    assert [
+        (i["task_id"], i["task_name"], i["priority"]) for i in proposal["items"]
+    ] == [
+        (fix, "Fix login", "high"),
+        (docs, "Write docs", "low"),
     ]
     assert release not in {i["task_id"] for i in proposal["items"]}
     # The model saw the project text, but no real id.

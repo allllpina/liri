@@ -197,17 +197,20 @@ def _build_graph(
                 output_tokens=state["output_tokens"],
             )
         ids = state["snapshot"].task_ids_by_ref()
+
+        tasks = {task.ref: task for task in state["snapshot"].tasks()}
         proposal = PrioritizationProposal(
             items=[
                 PriorityProposal(
-                    task_id=ids[ref],
+                    task_id=tasks[ref].id,
+                    task_name=tasks[ref].name,
                     priority=valid[ref].priority,
                     reason=_clip_reason(valid[ref].reason),
                 )
                 for ref in expected
                 if ref in valid
             ],
-            skipped_task_ids=[ids[ref] for ref in expected if ref not in valid],
+            skipped_task_ids=[tasks[ref].id for ref in expected if ref not in valid],
         )
         return {"proposal": proposal}
 
