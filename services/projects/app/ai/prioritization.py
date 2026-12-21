@@ -196,7 +196,6 @@ def _build_graph(
                 input_tokens=state["input_tokens"],
                 output_tokens=state["output_tokens"],
             )
-        ids = state["snapshot"].task_ids_by_ref()
 
         tasks = {task.ref: task for task in state["snapshot"].tasks()}
         proposal = PrioritizationProposal(

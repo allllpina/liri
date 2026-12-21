@@ -1,198 +1,139 @@
-import { useEffect, useState, useRef, useCallback } from "react"; // <-- Додали useRef
+import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { projectService, taskService } from "../api/services";
-import type { AiEvaluationResponse, Task } from "../types";
+import { jobService } from "../api/services";
 import AIIcon from "../components/icons/AIIcon";
+import ProposalReview from "../components/ai/ProposalReview";
+import { asPrioritizationProposal } from "../components/ai/proposal";
 import { useNotify } from "../components/toast/notify";
+import { useJob } from "../hooks/useJob";
 
-interface EnrichedAiTask {
-  taskId: string;
-  suggestedPriority: "low" | "medium" | "high" | null;
-  taskDetails: Task | null;
+function Card({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+      {children}
+    </div>
+  );
 }
 
-export default function ProjectAI() {
-  const { projectId } = useParams<{ projectId: string }>();
-  const [data, setData] = useState<AiEvaluationResponse | null>(null);
-  const [enrichedTasks, setEnrichedTasks] = useState<EnrichedAiTask[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+const PRIMARY_BUTTON =
+  "px-4 py-2 rounded-lg bg-[#1B5448] text-white hover:opacity-90 disabled:opacity-50";
 
+function ProjectAnalysis({ projectId }: { projectId: string }) {
   const notify = useNotify();
-  const loadedProjectId = useRef<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const job = useJob(jobId);
 
-  const loadData = useCallback(async () => {
-    if (!projectId) return;
-    setIsLoading(true);
+  const start = async () => {
+    setStarting(true);
     try {
-      const { data: aiData } = await projectService.getAiEvaluation(projectId);
-      setData(aiData);
-
-      const tasksPromises = aiData.prioritized_tasks.map(async (item) => {
-        try {
-          const { data: task } = await taskService.getOne(item.task_id);
-          return {
-            taskId: item.task_id,
-            suggestedPriority: item.priority,
-            taskDetails: task,
-          };
-        } catch {
-          return {
-            taskId: item.task_id,
-            suggestedPriority: item.priority,
-            taskDetails: null,
-          };
-        }
+      const { data } = await jobService.create({
+        type: "prioritize",
+        project_id: projectId,
       });
-
-      const fullTasks = await Promise.all(tasksPromises);
-      setEnrichedTasks(fullTasks);
+      setJobId(data.job_id);
     } catch (err) {
-      notify.fromError(err, "Failed to load AI evaluation");
+      notify.fromError(err, "Could not start the analysis");
     } finally {
-      setIsLoading(false);
+      setStarting(false);
     }
-  }, [projectId, notify]);
+  };
 
-  useEffect(() => {
-    // Перевіряємо: якщо є ID і ми його ще НЕ завантажували
-    if (projectId && loadedProjectId.current !== projectId) {
-      loadedProjectId.current = projectId; // Фіксуємо, що почали завантаження
-      void loadData();
-    }
-  }, [projectId, loadData]);
+  const isFinished = job?.status === "succeeded" || job?.status === "failed";
+  const isRunning = starting || (jobId !== null && !isFinished);
+  const proposal =
+    job?.status === "succeeded" ? asPrioritizationProposal(job.result) : null;
 
-  if (isLoading)
-    return (
-      <div className="flex flex-col h-full items-center justify-center text-[#1B5448] gap-4">
-        <AIIcon className="w-12 h-12 animate-pulse" />
-        <span className="font-['Montserrat'] font-medium">
-          Generating Insights...
-        </span>
-      </div>
+  let body: React.ReactNode;
+  if (proposal) {
+    body = (
+      <ProposalReview
+        key={job?.id}
+        proposal={proposal}
+        onRunAgain={() => setJobId(null)}
+      />
     );
-
-  if (!data)
-    return (
-      <div className="p-8 text-center text-gray-500">
-        AI Analysis unavailable.
-      </div>
+  } else if (jobId !== null && isRunning) {
+    body = (
+      <Card>
+        <div className="flex items-center gap-3 text-[#1B5448]">
+          <AIIcon className="w-8 h-8 animate-pulse" />
+          <span className="font-medium">
+            {job?.status === "running"
+              ? `Analyzing… ${job.progress}%`
+              : "Waiting for the analysis to start…"}
+          </span>
+        </div>
+        <div className="mt-4 h-2 bg-gray-200 rounded overflow-hidden">
+          <div
+            className="h-full bg-[#1B5448] transition-all"
+            style={{ width: `${job?.progress ?? 0}%` }}
+          />
+        </div>
+      </Card>
     );
+  } else if (job?.status === "failed" || job?.status === "succeeded") {
+    // Failed, or finished with a result this page cannot read.
+    body = (
+      <Card>
+        <p className="text-red-600 mb-4">
+          {job.status === "failed"
+            ? (job.error ?? "The analysis failed.")
+            : "The analysis result could not be read."}
+        </p>
+        <button
+          onClick={() => void start()}
+          disabled={starting}
+          className={PRIMARY_BUTTON}
+        >
+          Try again
+        </button>
+      </Card>
+    );
+  } else {
+    body = (
+      <Card>
+        <p className="text-gray-700 mb-2">
+          The AI suggests a priority for every task that has none. You review
+          the suggestions and apply the ones you accept; priorities you have
+          already set are never changed.
+        </p>
+        <p className="text-xs text-gray-400 mb-4">
+          Task names, descriptions, tags, deadlines and assignee roles are sent
+          to an external AI provider. Hourly rates, costs and people are not.
+        </p>
+        <button
+          onClick={() => void start()}
+          disabled={starting}
+          className={PRIMARY_BUTTON}
+        >
+          Analyze project
+        </button>
+      </Card>
+    );
+  }
 
   return (
     <div className="h-full overflow-y-auto custom-scrollbar bg-[#F9FAFB] p-8">
-      {/* Header */}
       <div className="flex items-center gap-3 mb-8">
         <AIIcon className="w-10 h-10" />
         <div>
           <h1 className="text-2xl font-bold text-gray-800 font-['Montserrat']">
-            AI Evaluation
+            AI Prioritization
           </h1>
           <p className="text-sm text-gray-500">
-            Smart insights based on project data
+            Suggested priorities for tasks that have none
           </p>
         </div>
       </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* LEFT COLUMN: RECOMMENDATIONS */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-              <span>✨</span> Strategic Recommendations
-            </h3>
-
-            <div className="space-y-4">
-              {data.recommendations.length > 0 ? (
-                data.recommendations.map((rec, idx) => (
-                  <div
-                    key={idx}
-                    className="flex gap-4 p-4 bg-gradient-to-r from-blue-50 to-white rounded-lg border border-blue-100"
-                  >
-                    <div className="bg-blue-100 text-blue-600 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0">
-                      {idx + 1}
-                    </div>
-                    <p className="text-gray-700 text-sm leading-relaxed pt-1">
-                      {rec}
-                    </p>
-                  </div>
-                ))
-              ) : (
-                <p className="text-gray-400 italic">
-                  No recommendations at this time.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* RIGHT COLUMN: PRIORITY TASKS */}
-        <div>
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
-              <span>🔥</span> Priority Focus
-            </h3>
-            <p className="text-xs text-gray-400 mb-4">
-              Tasks that require immediate attention according to AI analysis.
-            </p>
-
-            <div className="space-y-3">
-              {enrichedTasks.length > 0 ? (
-                enrichedTasks.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 bg-gray-50 rounded-lg border border-gray-200 hover:border-[#1B5448] transition group"
-                  >
-                    <div className="flex justify-between items-start mb-1">
-                      <span className="text-xs font-mono text-gray-400">
-                        ID: {item.taskId.slice(-4)}
-                      </span>
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded font-bold uppercase
-                                        ${
-                                          item.suggestedPriority === "high"
-                                            ? "bg-red-100 text-red-600"
-                                            : item.suggestedPriority ===
-                                                "medium"
-                                              ? "bg-yellow-100 text-yellow-700"
-                                              : "bg-green-100 text-green-700"
-                                        }`}
-                      >
-                        {item.suggestedPriority}
-                      </span>
-                    </div>
-
-                    {item.taskDetails ? (
-                      <>
-                        <h4 className="text-sm font-bold text-gray-800 mb-1 group-hover:text-[#1B5448] transition">
-                          {item.taskDetails.name}
-                        </h4>
-                        <div className="flex justify-between items-center mt-2">
-                          <span className="text-[10px] bg-white border px-1.5 rounded text-gray-500">
-                            {item.taskDetails.status.replace("_", " ")}
-                          </span>
-                          {item.taskDetails.cost > 0 && (
-                            <span className="text-[10px] font-bold text-green-700">
-                              ${item.taskDetails.cost}
-                            </span>
-                          )}
-                        </div>
-                      </>
-                    ) : (
-                      <p className="text-sm text-gray-400 italic">
-                        Task details not found
-                      </p>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-8 text-gray-400 text-sm">
-                  No critical tasks identified.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <div className="max-w-3xl">{body}</div>
     </div>
   );
+}
+
+export default function ProjectAI() {
+  const { projectId } = useParams<{ projectId: string }>();
+  if (!projectId) return null;
+  // Keyed by project: switching projects must not show another project's analysis.
+  return <ProjectAnalysis key={projectId} projectId={projectId} />;
 }
