@@ -147,6 +147,8 @@ services:
       GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:?set GOOGLE_AI_API_KEY in .env}
       GOOGLE_MODEL: ${GOOGLE_MODEL:?set GOOGLE_MODEL in .env}
       AI_INPUT_MAX_TOKENS: ${AI_INPUT_MAX_TOKENS:-3500}
+      AI_JOBS_PER_USER_PER_DAY: ${AI_JOBS_PER_USER_PER_DAY:-10}
+      AI_JOBS_PER_DAY: ${AI_JOBS_PER_DAY:-50}
     healthcheck:
       <<: *python-probe
       test:
@@ -192,6 +194,8 @@ services:
       LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
       GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:-}
       GOOGLE_MODEL: ${GOOGLE_MODEL:-}
+      LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
+      LLM_MAX_WAIT_SECONDS: ${LLM_MAX_WAIT_SECONDS:-60}
 
     healthcheck:
       # "inspect ping" exits non-zero when the worker does not answer.
