@@ -63,12 +63,16 @@ class WorkerSettings(_MongoSettings):
 
     redis_url: SecretStr
     log_level: str = "INFO"
+
     # How long a job may run before the worker stops it.
     job_timeout_seconds: int = 300
+
     # How long a job may wait in the queue before it is given up on.
     job_queue_ttl_seconds: int = 3600
+
     # Start rate of tasks for this worker (Celery syntax: "30/m", "2/s").
     job_rate_limit: str = "30/m"
+
     # How often the worker looks for jobs that were left behind.
     job_reap_interval_seconds: int = 60
 
@@ -77,13 +81,22 @@ class WorkerSettings(_MongoSettings):
     # so jobs that need no model, like "hello", run without any LLM settings).
     llm_provider: LlmProvider = "groq"
     llm_timeout_seconds: float = 60
+
+    # Calls per request when the provider fails in a way that may pass (429, 5xx),
+    # and the most one job may spend waiting between them. A provider that asks
+    # for a longer pause fails the job at once.
+    llm_max_attempts: int = 3
+    llm_max_wait_seconds: float = 60
+
     # Reasoning models spend part of this budget on thinking, so keep it generous.
     llm_max_output_tokens: int = 2048
+
     # How much the model thinks before answering. Thinking tokens are billed and
     # counted against the limits, and Gemini 4 thinks "high" unless told otherwise.
     llm_reasoning_effort: ReasoningEffort = "low"
     groq_api_key: SecretStr | None = None
     groq_model: str | None = None
+
     # How Groq is asked for structured output. json_schema runs in strict mode
     # (constrained decoding) on openai/gpt-oss-20b and -120b; other models may
     # need another method, so this is configurable.

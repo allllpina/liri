@@ -1,6 +1,7 @@
 """Picks the model provider from the settings (LLM_PROVIDER=groq|google)."""
 
 from app.ai.llm import LLMClient, LLMConfigError
+from app.ai.retry import RetryingLLM
 from app.core.config import WorkerSettings
 
 
@@ -13,6 +14,17 @@ def _require(provider: str, **values: object) -> None:
 
 
 def create_llm(settings: WorkerSettings) -> LLMClient:
+    """The model a job uses: the chosen provider, retrying failures that may pass.
+
+    Call it once per job: the waiting budget belongs to the instance."""
+    return RetryingLLM(
+        create_provider_llm(settings),
+        max_attempts=settings.llm_max_attempts,
+        max_wait=settings.llm_max_wait_seconds,
+    )
+
+
+def create_provider_llm(settings: WorkerSettings) -> LLMClient:
     # The provider modules are imported here, not at the top: the worker loads
     # only the SDK it uses, which keeps its memory and start-up time down.
     if settings.llm_provider == "groq":

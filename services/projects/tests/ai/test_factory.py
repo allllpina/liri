@@ -7,26 +7,28 @@ from tests.ai.helpers import make_settings
 
 
 def test_groq_is_the_default_provider():
-    llm = factory.create_llm(make_settings())
+    llm = factory.create_provider_llm(make_settings())
 
     assert type(llm._model).__name__ == "ChatGroq"
     assert isinstance(llm, LangChainLLM)
 
 
 def test_google_is_chosen_by_the_setting():
-    llm = factory.create_llm(make_settings(llm_provider="google"))
+    llm = factory.create_provider_llm(make_settings(llm_provider="google"))
 
     assert type(llm._model).__name__ == "ChatGoogleGenerativeAI"
 
 
 def test_groq_asks_for_a_strict_json_schema_by_default():
-    llm = factory.create_llm(make_settings())
+    llm = factory.create_provider_llm(make_settings())
 
     assert llm._structured_options == {"method": "json_schema", "strict": True}
 
 
 def test_the_groq_structured_method_comes_from_the_settings():
-    llm = factory.create_llm(make_settings(groq_structured_method="function_calling"))
+    llm = factory.create_provider_llm(
+        make_settings(groq_structured_method="function_calling")
+    )
 
     assert llm._structured_options == {"method": "function_calling"}
 
@@ -71,3 +73,22 @@ def test_only_the_chosen_providers_sdk_is_loaded():
     ).stdout.strip()
 
     assert out == "False True"
+
+
+def test_the_model_a_job_gets_retries_failures_that_may_pass():
+    from app.ai.retry import RetryingLLM
+
+    llm = factory.create_llm(
+        make_settings(llm_max_attempts=5, llm_max_wait_seconds=12.5)
+    )
+
+    assert isinstance(llm, RetryingLLM)
+    assert type(llm.inner._model).__name__ == "ChatGroq"
+    assert (llm._max_attempts, llm._max_wait) == (5, 12.5)
+
+
+def test_every_job_gets_its_own_waiting_budget():
+    first = factory.create_llm(make_settings())
+    second = factory.create_llm(make_settings())
+
+    assert first is not second
