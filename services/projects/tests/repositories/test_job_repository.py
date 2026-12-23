@@ -95,3 +95,42 @@ def test_fail_stale_closes_only_overdue_jobs_in_the_given_status():
     assert again == []  # nothing left to close
     assert error == "gone"
     assert finished_at is not None
+
+
+# --- counting jobs, for the limits on AI jobs ---
+
+
+def _typed(job_id: str, job_type: str, user_id: int = 1, **extra) -> dict:
+    return {**_job(job_id, **extra), "type": job_type, "user_id": user_id}
+
+
+def test_jobs_are_counted_by_type_user_and_start_of_day():
+    async def scenario(repo):
+        today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        await repo.create(_typed("a", "prioritize"))
+        await repo.create(_typed("b", "prioritize", user_id=2))
+        await repo.create(_typed("c", "hello"))
+        await repo.create(_typed("d", "prioritize", age=timedelta(days=2)))
+        types = ["prioritize"]
+        return (
+            await repo.count_since(types=types, since=today),
+            await repo.count_since(types=types, since=today, user_id=1),
+            await repo.count_since(types=["hello"], since=today),
+        )
+
+    assert with_repo(scenario) == (2, 1, 1)
+
+
+def test_a_user_has_an_active_job_while_it_is_queued_or_running():
+    async def scenario(repo):
+        await repo.create(_typed("q", "prioritize", status="queued"))
+        await repo.create(_typed("r", "prioritize", user_id=2, status="running"))
+        await repo.create(_typed("s", "prioritize", user_id=3, status="succeeded"))
+        await repo.create(_typed("f", "prioritize", user_id=4, status="failed"))
+        await repo.create(_typed("h", "hello", user_id=5, status="running"))
+        types = ["prioritize"]
+        return [
+            await repo.has_active(types=types, user_id=user) for user in (1, 2, 3, 4, 5)
+        ]
+
+    assert with_repo(scenario) == [True, True, False, False, False]
