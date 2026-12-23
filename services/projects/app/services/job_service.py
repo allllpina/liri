@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
 from uuid import uuid4
@@ -8,7 +9,12 @@ from app.repositories import AccessRepository, JobRepository
 from app.schemas.jobs import JobCreate
 from app.schemas.snapshot import ProjectSnapshot
 
-from .exceptions import BusinessLogicError, NotFoundError, PermissionDeniedError
+from .exceptions import (
+    BusinessLogicError,
+    NotFoundError,
+    PermissionDeniedError,
+    RateLimitedError,
+)
 from .permissions import ensure_role
 
 # The lowest role that may start each type of job. A new type must be listed here
@@ -20,6 +26,17 @@ JOB_ROLES: dict[JobType, Role] = {
 
 # Types that work on a project, so they cannot be started without one.
 PROJECT_JOBS: set[JobType] = {"prioritize"}
+
+# Types that call a language model: these are the ones limited below.
+AI_JOBS: set[JobType] = {"prioritize"}
+
+
+@dataclass(frozen=True)
+class AiJobLimits:
+    """How many AI jobs may be started per day (counted from 00:00 UTC)."""
+
+    per_user_per_day: int = 10
+    per_day: int = 50
 
 
 class SnapshotSource(Protocol):
@@ -41,11 +58,13 @@ class JobService:
         access_repo: AccessRepository,
         queue: JobQueue,
         snapshots: SnapshotSource,
+        limits: AiJobLimits = AiJobLimits(),
     ):
         self.job_repo = job_repo
         self.access_repo = access_repo
         self.queue = queue
         self.snapshots = snapshots
+        self.limits = limits
 
     async def create_job(self, data: JobCreate, user_id: int) -> JobDocument:
         """Stores a queued job and hands it to the queue; the work happens in the worker.
@@ -59,6 +78,8 @@ class JobService:
             await ensure_role(
                 self.access_repo, user_id, data.project_id, JOB_ROLES[data.type]
             )
+        if data.type in AI_JOBS:
+            await self._ensure_within_ai_limits(user_id)
         job_input = await self._input_for(data)
 
         now = datetime.now(UTC)
@@ -90,6 +111,31 @@ class JobService:
             )
             raise
         return job
+
+    async def _ensure_within_ai_limits(self, user_id: int) -> None:
+        """Checked before the project is read: a refusal must be cheap."""
+        types = list(AI_JOBS)
+        if await self.job_repo.has_active(types=types, user_id=user_id):
+            raise RateLimitedError(
+                "An analysis is already running for your account. "
+                "Wait for it to finish."
+            )
+        today = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+        used = await self.job_repo.count_since(
+            types=types, since=today, user_id=user_id
+        )
+        if used >= self.limits.per_user_per_day:
+            raise RateLimitedError(
+                f"You have used all {self.limits.per_user_per_day} AI analyses "
+                "for today. The limit resets at 00:00 UTC."
+            )
+        if (
+            await self.job_repo.count_since(types=types, since=today)
+            >= self.limits.per_day
+        ):
+            raise RateLimitedError(
+                "The AI service has reached its daily limit. Please try again tomorrow."
+            )
 
     async def _input_for(self, data: JobCreate) -> dict | None:
         if data.type != "prioritize":

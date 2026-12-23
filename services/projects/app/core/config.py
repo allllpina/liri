@@ -43,6 +43,11 @@ class Settings(_MongoSettings):
     # fits Groq's free tier (8K tokens per minute, shared by input and output).
     ai_input_max_tokens: int = 3500
 
+    # AI jobs allowed per day (UTC), per user and in total. The total protects the
+    # provider's own daily limit (Groq's free tier: 100 requests a day).
+    ai_jobs_per_user_per_day: int = 10
+    ai_jobs_per_day: int = 50
+
     # Object storage (any S3-compatible server)
     s3_endpoint_url: str
     s3_access_key: SecretStr

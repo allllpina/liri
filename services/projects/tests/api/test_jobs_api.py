@@ -221,3 +221,31 @@ def test_a_project_over_the_token_budget_answers_413(client, alice, queue, monke
     assert resp.status_code == 413
     assert "too large" in resp.json()["detail"]
     assert queue.enqueued == []
+
+
+# --- limits on AI jobs, end to end ---
+
+
+def test_a_second_analysis_is_refused_while_the_first_is_running(client, alice, queue):
+    project_id, _ = project_with_tasks(client, alice, [{"name": "Fix login"}])
+    assert start_prioritize(client, alice, project_id).status_code == 202
+
+    resp = start_prioritize(client, alice, project_id)
+
+    assert resp.status_code == 429
+    assert "already running" in resp.json()["detail"]
+    assert len(queue.enqueued) == 1
+
+
+def test_the_daily_limit_answers_429_with_the_reason(
+    client, alice, mongo_db, queue, monkeypatch
+):
+    monkeypatch.setattr("app.api.deps.settings.ai_jobs_per_user_per_day", 1)
+    project_id, _ = project_with_tasks(client, alice, [{"name": "Fix login"}])
+    first = start_prioritize(client, alice, project_id).json()["job_id"]
+    mongo_db["jobs"].update_one({"_id": first}, {"$set": {"status": "succeeded"}})
+
+    resp = start_prioritize(client, alice, project_id)
+
+    assert resp.status_code == 429
+    assert "all 1 AI analyses for today" in resp.json()["detail"]

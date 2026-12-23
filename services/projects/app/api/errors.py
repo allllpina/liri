@@ -9,6 +9,7 @@ from app.services.exceptions import (
     InputTooLargeError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
 )
 
 _STATUS_BY_EXCEPTION = {
@@ -17,6 +18,7 @@ _STATUS_BY_EXCEPTION = {
     BusinessLogicError: 400,
     QueueUnavailableError: 503,
     InputTooLargeError: 413,
+    RateLimitedError: 429,
 }
 
 

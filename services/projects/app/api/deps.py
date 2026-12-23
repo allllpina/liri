@@ -16,7 +16,7 @@ from app.repositories import (
     TaskRepository,
 )
 from app.services.board_service import BoardService
-from app.services.job_service import JobQueue, JobService
+from app.services.job_service import AiJobLimits, JobQueue, JobService
 from app.services.page_service import PageService
 from app.services.project_service import ProjectService
 from app.services.snapshot_service import SnapshotService
@@ -136,7 +136,14 @@ def get_job_service(
     snapshots: SnapshotService = Depends(get_snapshot_service),
 ) -> JobService:
     return JobService(
-        job_repo=job_repo, access_repo=access_repo, queue=queue, snapshots=snapshots
+        job_repo=job_repo,
+        access_repo=access_repo,
+        queue=queue,
+        snapshots=snapshots,
+        limits=AiJobLimits(
+            per_user_per_day=settings.ai_jobs_per_user_per_day,
+            per_day=settings.ai_jobs_per_day,
+        ),
     )
 
 
