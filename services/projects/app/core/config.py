@@ -34,9 +34,6 @@ class Settings(_MongoSettings):
 
     redis_url: SecretStr  # contains the password: redis://:<password>@redis:6379/0
 
-    google_ai_api_key: SecretStr
-    google_model: str
-
     log_level: str = "INFO"
 
     # The most a project snapshot may cost a model, in estimated tokens. The default
