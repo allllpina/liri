@@ -3,14 +3,14 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from app.db.models import (
-    BoardDocument,
+    BoardDocument,  # noqa: F401  re-exported: routers use these as response models
     Collaborator,
     CustomField,
-    PageDocument,
+    PageDocument,  # noqa: F401
     Priority,
-    ProjectDocument,
+    ProjectDocument,  # noqa: F401
     Status,
-    TaskDocument,
+    TaskDocument,  # noqa: F401
 )
 
 
@@ -43,18 +43,6 @@ class ProjectCreate(BaseModel):
     name: str
     description: str = ""
     collaborators: List[Collaborator] = []
-
-
-class FullBoard(BoardDocument):
-    tasks: List[TaskDocument] = []
-
-
-class FullPage(PageDocument):
-    boards: List[FullBoard] = []
-
-
-class FullProject(ProjectDocument):
-    pages: List[FullPage] = []
 
 
 class CollaboratorCostInfo(BaseModel):

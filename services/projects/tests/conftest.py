@@ -32,8 +32,6 @@ os.environ.update(
         "DATABASE_NAME": TEST_DB_NAME,
         "FRONTEND_URL": "http://localhost:3000",
         "JWT_KEY": JWT_KEY,
-        "GOOGLE_AI_API_KEY": "test-not-a-real-key",
-        "GOOGLE_MODEL": "test-model",
         "S3_ENDPOINT_URL": "http://localhost:3900",
         "S3_ACCESS_KEY": "test-access-key",
         "S3_SECRET_KEY": "test-secret-key",

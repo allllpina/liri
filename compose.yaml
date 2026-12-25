@@ -143,9 +143,9 @@ services:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
-      # Removed in phase 2 together with the Gemini integration.
-      GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:?set GOOGLE_AI_API_KEY in .env}
-      GOOGLE_MODEL: ${GOOGLE_MODEL:?set GOOGLE_MODEL in .env}
+      AI_INPUT_MAX_TOKENS: ${AI_INPUT_MAX_TOKENS:-3500}
+      AI_JOBS_PER_USER_PER_DAY: ${AI_JOBS_PER_USER_PER_DAY:-10}
+      AI_JOBS_PER_DAY: ${AI_JOBS_PER_DAY:-50}
     healthcheck:
       <<: *python-probe
       test:
@@ -174,7 +174,8 @@ services:
       - --hostname=worker@%h
       - --loglevel=INFO
     stop_grace_period: 90s # on shutdown a running job gets time to finish
-    # Only what the worker needs: no JWT key, no Google keys, no DB password.
+    # Only what the worker needs: no JWT key and no DB admin credentials.
+    # Only the provider selected by LLM_PROVIDER needs its key and model.
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
@@ -183,6 +184,16 @@ services:
       DATABASE_NAME: ${DATABASE_NAME:?set DATABASE_NAME in .env}
       DATABASE_USER: ${DATABASE_USER:?set DATABASE_USER in .env}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      GROQ_STRUCTURED_METHOD: ${GROQ_STRUCTURED_METHOD:-json_schema}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
+      GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:-}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:-}
+      LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
+      LLM_MAX_WAIT_SECONDS: ${LLM_MAX_WAIT_SECONDS:-60}
+
     healthcheck:
       # "inspect ping" exits non-zero when the worker does not answer.
       test:

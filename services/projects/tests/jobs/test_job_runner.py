@@ -1,5 +1,6 @@
 import asyncio
 
+from app.core.exceptions import JobError
 from app.db.models import JobDocument
 from app.jobs import hello as hello_module
 from app.jobs.runner import run_job
@@ -127,3 +128,64 @@ def test_a_job_that_runs_too_long_is_stopped_and_marked_failed():
     assert "too long" in repo.doc["error"]
     assert repo.doc["finished_at"] is not None
     assert events[-1]["status"] == "failed"
+
+
+def test_the_tokens_a_job_spent_are_stored_with_its_result():
+    async def work(job, report_progress):
+        await report_progress.add_tokens(7, 3)
+        await report_progress.add_tokens(1, 1)
+        return {}
+
+    repo = FakeRepo()
+    run(repo, work)
+
+    assert repo.doc["tokens"] == {"input": 8, "output": 4}
+
+
+def test_a_job_that_spent_no_tokens_stores_none():
+    async def work(job, report_progress):
+        return {}
+
+    repo = FakeRepo()
+    run(repo, work)
+
+    assert "tokens" not in repo.doc
+
+
+def test_a_job_error_shows_its_message_and_keeps_the_tokens_spent():
+    async def work(job, report_progress):
+        await report_progress.add_tokens(5, 2)
+        raise JobError("The AI service is busy right now.")
+
+    repo = FakeRepo()
+    events = run(repo, work)
+
+    assert events[-1]["status"] == "failed"
+    assert events[-1]["error"] == "The AI service is busy right now."
+    assert repo.doc["error"] == "The AI service is busy right now."
+    assert repo.doc["tokens"] == {"input": 5, "output": 2}
+
+
+def test_any_other_error_stays_generic_but_keeps_the_tokens_spent():
+    async def work(job, report_progress):
+        await report_progress.add_tokens(5, 2)
+        raise RuntimeError("secret detail: db password")
+
+    repo = FakeRepo()
+    run(repo, work)
+
+    assert repo.doc["status"] == "failed"
+    assert "secret detail" not in repo.doc["error"]
+    assert repo.doc["tokens"] == {"input": 5, "output": 2}
+
+
+def test_a_job_that_times_out_keeps_the_tokens_spent_so_far():
+    async def work(job, report_progress):
+        await report_progress.add_tokens(5, 2)
+        await asyncio.sleep(10)
+
+    repo = FakeRepo()
+    run(repo, work, timeout=0.05)
+
+    assert repo.doc["status"] == "failed"
+    assert repo.doc["tokens"] == {"input": 5, "output": 2}

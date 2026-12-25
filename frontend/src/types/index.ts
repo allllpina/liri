@@ -143,16 +143,6 @@ export interface ProjectCostEvaluation {
   per_page: PageCost[];
 }
 
-export interface AiPrioritizedTask {
-  task_id: string;
-  priority: "low" | "medium" | "high" | null;
-}
-
-export interface AiEvaluationResponse {
-  prioritized_tasks: AiPrioritizedTask[];
-  recommendations: string[];
-}
-
 export interface TokenResponse {
   access_token: string;
   token_type: string;
@@ -170,7 +160,7 @@ export interface TaskUpdate {
 }
 
 // --- Background jobs ---
-export type JobType = "hello";
+export type JobType = "hello" | "prioritize";
 export type JobStatus = "queued" | "running" | "succeeded" | "failed";
 
 export interface Job {
@@ -185,4 +175,19 @@ export interface Job {
   created_at: string;
   updated_at: string;
   finished_at: string | null;
+}
+
+// --- AI prioritization: the result of a "prioritize" job ---
+// A proposal changes nothing by itself; the user applies what they accept.
+export interface PriorityProposalItem {
+  task_id: string;
+  task_name: string; // as it was when the analysis started
+  priority: NonNullable<Task["priority"]>;
+  reason: string;
+}
+
+export interface PrioritizationProposal {
+  kind: "prioritization";
+  items: PriorityProposalItem[];
+  skipped_task_ids: string[]; // tasks the AI gave no usable priority for
 }

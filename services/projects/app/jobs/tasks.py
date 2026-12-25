@@ -8,10 +8,12 @@ from functools import partial
 
 from redis.asyncio import Redis
 
+from app.ai.factory import create_llm
 from app.db.client import create_mongo_client
 from app.jobs.celery_app import celery_app, settings
 from app.jobs.hello import hello
 from app.jobs.names import REAP_TASK_NAME, TASK_NAMES
+from app.jobs.prioritize import prioritize_work
 from app.jobs.reaper import reap_stuck_jobs
 from app.jobs.runner import Publish, Work, run_job
 from app.realtime.pubsub import publish_event
@@ -65,6 +67,13 @@ async def _reap() -> int:
 @celery_app.task(name=TASK_NAMES["hello"])
 def hello_task(job_id: str) -> None:
     asyncio.run(_execute(job_id, hello))
+
+
+@celery_app.task(name=TASK_NAMES["prioritize"])
+def prioritize_task(job_id: str) -> None:
+    # The model is created inside the job, after it is claimed: a missing key
+    # then fails this one job with a clear state instead of leaving it queued.
+    asyncio.run(_execute(job_id, prioritize_work(lambda: create_llm(settings))))
 
 
 @celery_app.task(name=REAP_TASK_NAME)

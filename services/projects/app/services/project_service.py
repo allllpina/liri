@@ -2,7 +2,7 @@ import uuid
 from typing import List
 
 from app.db.models import ProjectDocument, Role
-from app.domain.privacy import hide_rates, without_rates
+from app.domain.privacy import hide_rates
 from app.domain.roles import resolve_role
 from app.repositories import (
     AccessRepository,
@@ -12,9 +12,6 @@ from app.repositories import (
     TaskRepository,
 )
 from app.schemas.projects import (
-    FullBoard,
-    FullPage,
-    FullProject,
     ProjectCreate,
     ProjectPriceReport,
     ProjectUpdate,
@@ -29,9 +26,9 @@ class ProjectService:
     def __init__(
         self,
         project_repo: ProjectRepository,
-        page_repo: PageRepository,  # Потрібні для LLM dump
-        board_repo: BoardRepository,  # Потрібні для LLM dump
-        task_repo: TaskRepository,  # Потрібні для LLM dump
+        page_repo: PageRepository,  # needed to delete a project's contents
+        board_repo: BoardRepository,
+        task_repo: TaskRepository,
         access_repo: AccessRepository,
         page_service: PageService,
     ):
@@ -134,40 +131,12 @@ class ProjectService:
             "deleted_tasks": deleted_tasks,
         }
 
-    async def get_full_project_for_llm(
-        self, project_id: str, user_id: int
-    ) -> FullProject:
-        """
-        Збирає (гідратує) повний JSON проекту для LLM.
-        """
-
-        project = await self.get_project(project_id, user_id, "owner")
-        if not project:
-            raise NotFoundError(f"Project {project_id} not found")
-
-        project.collaborators = hide_rates(project.collaborators)
-
-        full_pages = []
-        pages = await self.page_repo.get_by_project_id(project.id)
-
-        for page in pages:
-            full_boards = []
-            boards = await self.board_repo.get_by_page_id(page.id)
-            for board in boards:
-                tasks = await self.task_repo.get_by_board_id(board.id)
-                tasks = [without_rates(t) for t in tasks]
-
-                full_boards.append(FullBoard(**board.model_dump(), tasks=tasks))
-            full_pages.append(FullPage(**page.model_dump(), boards=full_boards))
-
-        return FullProject(**project.model_dump(), pages=full_pages)
-
     async def get_project_price_report(
         self, project_id: str, user_id: int
     ) -> ProjectPriceReport:
         """
-        Розраховує фінансовий звіт для проекту,
-        делегуючи роботу сервісу сторінок.
+        Calculates financial report for project,
+        delegates the service work to pages
         """
         project = await self.get_project(project_id, user_id, "owner")
         if not project:

@@ -71,3 +71,21 @@ class JobRepository:
             if doc:
                 failed.append(JobDocument.model_validate(doc))
         return failed
+
+    async def count_since(
+        self, *, types: list[str], since: datetime, user_id: int | None = None
+    ) -> int:
+        """Jobs of these types created at or after `since` (of one user, or of all)."""
+        query: dict = {"type": {"$in": types}, "created_at": {"$gte": since}}
+        if user_id is not None:
+            query["user_id"] = user_id
+        return await self.collection.count_documents(query)
+
+    async def has_active(self, *, types: list[str], user_id: int) -> bool:
+        """Whether the user has a job of these types that is queued or running."""
+        query = {
+            "user_id": user_id,
+            "type": {"$in": types},
+            "status": {"$in": ["queued", "running"]},
+        }
+        return await self.collection.count_documents(query, limit=1) > 0

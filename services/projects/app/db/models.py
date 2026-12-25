@@ -104,7 +104,7 @@ class ProjectDocument(BaseModel):
 
 
 # Redis Jobs
-JobType = Literal["hello"]  # more types arrive with the AI features
+JobType = Literal["hello", "prioritize"]  # more types arrive with the AI features
 JobStatus = Literal["queued", "running", "succeeded", "failed"]
 
 
@@ -128,6 +128,9 @@ class JobDocument(BaseModel):
     project_id: str | None = None
     user_id: int
     file_key: str | None = None
+    # What the worker works on, prepared by the API (e.g. a project snapshot).
+    # Internal: never returned to clients.
+    input: dict[str, Any] | None = None
     progress: int = Field(default=0, ge=0, le=100)
     result: dict[str, Any] | None = None
     error: str | None = None
