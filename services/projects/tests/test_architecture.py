@@ -15,9 +15,11 @@ ALLOWED = {
     "domain": {"db"},
     "repositories": {"db", "domain", "core"},
     "schemas": {"db", "domain"},
-    "services": {"repositories", "schemas", "domain", "db", "core"},
+    "services": {"repositories", "schemas", "domain", "db", "core", "storage"},
+    "jobs": {"core", "db", "repositories", "storage", "domain", "realtime", "ai"},
     "ai": {"schemas", "db", "core"},
     "realtime": {"core"},
+    "storage": {"core"},
 }
 UNRESTRICTED = {"api", "main"}  # the composition root may import everything
 

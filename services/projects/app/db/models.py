@@ -1,6 +1,7 @@
-from typing import Annotated, List, Literal, Optional, Union
+from datetime import UTC, datetime
+from typing import Annotated, Any, List, Literal, Optional, Union
 
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AfterValidator, AliasChoices, BaseModel, Field
 
 Role = Literal["owner", "editor", "viewer"]
 Priority = Literal["low", "medium", "high"]
@@ -100,3 +101,40 @@ class ProjectDocument(BaseModel):
     page_ids: List[str] = []
 
     my_role: Role | None = None  # computed per request, never stored
+
+
+# Redis Jobs
+JobType = Literal["hello", "prioritize"]  # more types arrive with the AI features
+JobStatus = Literal["queued", "running", "succeeded", "failed"]
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Mongo returns naive datetimes (always UTC): make them timezone-aware."""
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
+
+
+class JobTokens(BaseModel):
+    input: int = 0
+    output: int = 0
+
+
+class JobDocument(BaseModel):
+    id: str = Field(..., validation_alias=AliasChoices("_id", "id"))
+    type: JobType
+    status: JobStatus = "queued"
+    project_id: str | None = None
+    user_id: int
+    file_key: str | None = None
+    # What the worker works on, prepared by the API (e.g. a project snapshot).
+    # Internal: never returned to clients.
+    input: dict[str, Any] | None = None
+    progress: int = Field(default=0, ge=0, le=100)
+    result: dict[str, Any] | None = None
+    error: str | None = None
+    tokens: JobTokens = JobTokens()
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+    finished_at: UtcDatetime | None = None

@@ -15,10 +15,18 @@ export function errorMessage(
   const { status, data } = error.response;
   if (status === 403) return "You don't have permission to do that.";
   if (status === 404) return "That item no longer exists.";
-  if (status === 429) return "Too many requests. Please wait a moment.";
+  if (status === 429)
+    // Our own limits (a daily quota, one analysis at a time) explain themselves;
+    // other 429s carry no "detail" and get the plain wording.
+    return typeof data?.detail === "string"
+      ? data.detail
+      : "Too many requests. Please wait a moment.";
   if (status >= 500)
     return "Something went wrong on our side. Please try again.";
-  if ((status === 400 || status === 409) && typeof data?.detail === "string") {
+  if (
+    (status === 400 || status === 409 || status === 413) &&
+    typeof data?.detail === "string"
+  ) {
     return data.detail;
   }
   return fallback;

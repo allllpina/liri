@@ -5,6 +5,10 @@ x-auth-build: &auth-build
   context: .
   dockerfile: services/auth/Dockerfile
 
+x-projects-build: &projects-build
+  context: .
+  dockerfile: services/projects/Dockerfile
+
 # The slim Python images have no curl, so the probe uses the standard library.
 # urlopen raises on 4xx/5xx, so a failing /ready makes the check fail.
 x-python-probe: &python-probe
@@ -122,9 +126,8 @@ services:
     restart: unless-stopped
 
   projects_service:
-    build:
-      context: .
-      dockerfile: services/projects/Dockerfile
+    build: *projects-build
+    image: liri-projects
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       FRONTEND_URL: ${FRONTEND_URL:?set FRONTEND_URL in .env}
@@ -134,9 +137,15 @@ services:
       DATABASE_NAME: ${DATABASE_NAME:?set DATABASE_NAME in .env}
       DATABASE_USER: ${DATABASE_USER:?set DATABASE_USER in .env}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
-      # Removed in phase 2 together with the Gemini integration.
-      GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:?set GOOGLE_AI_API_KEY in .env}
-      GOOGLE_MODEL: ${GOOGLE_MODEL:?set GOOGLE_MODEL in .env}
+      S3_ENDPOINT_URL: http://garage:3900
+      S3_REGION: garage
+      S3_BUCKET: ${S3_BUCKET:-liri-documents}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+      AI_INPUT_MAX_TOKENS: ${AI_INPUT_MAX_TOKENS:-3500}
+      AI_JOBS_PER_USER_PER_DAY: ${AI_JOBS_PER_USER_PER_DAY:-10}
+      AI_JOBS_PER_DAY: ${AI_JOBS_PER_DAY:-50}
     healthcheck:
       <<: *python-probe
       test:
@@ -145,6 +154,58 @@ services:
         - -c
         - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"
     depends_on:
+      db-tasks:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: unless-stopped
+
+  ai_worker:
+    build: *projects-build
+    image: liri-projects
+    command:
+      - celery
+      - -A
+      - app.jobs.celery_app
+      - worker
+      - -B # beat inside the worker: runs the reaper. One worker container only.
+      - --hostname=worker@%h
+      - --loglevel=INFO
+    stop_grace_period: 90s # on shutdown a running job gets time to finish
+    # Only what the worker needs: no JWT key and no DB admin credentials.
+    # Only the provider selected by LLM_PROVIDER needs its key and model.
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+      DATABASE_HOST: db-tasks
+      DATABASE_PORT: "27017"
+      DATABASE_NAME: ${DATABASE_NAME:?set DATABASE_NAME in .env}
+      DATABASE_USER: ${DATABASE_USER:?set DATABASE_USER in .env}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?set DATABASE_PASSWORD in .env}
+      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      GROQ_STRUCTURED_METHOD: ${GROQ_STRUCTURED_METHOD:-json_schema}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
+      GOOGLE_AI_API_KEY: ${GOOGLE_AI_API_KEY:-}
+      GOOGLE_MODEL: ${GOOGLE_MODEL:-}
+      LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
+      LLM_MAX_WAIT_SECONDS: ${LLM_MAX_WAIT_SECONDS:-60}
+
+    healthcheck:
+      # "inspect ping" exits non-zero when the worker does not answer.
+      test:
+        - CMD-SHELL
+        - celery -A app.jobs.celery_app inspect ping -d worker@$$(hostname) --timeout 5
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      redis:
+        condition: service_healthy
       db-tasks:
         condition: service_healthy
     networks:
@@ -177,6 +238,49 @@ services:
       - backend
     restart: unless-stopped
 
+  redis:
+    image: redis:7.4-alpine
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}  # lets redis-cli log in
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+    restart: unless-stopped
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET in .env}
+      # The key and the bucket are created on first start from these values.
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-liri-documents}
+    volumes:
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - backend
+    restart: unless-stopped
+
 volumes:
   db_users_data:
   db_tasks_data:
+  redis_data:   # next to db_users_data / db_tasks_data
+  garage_meta:
+  garage_data:

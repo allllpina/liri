@@ -34,6 +34,10 @@ class BoardRepository:
         )
         return result.matched_count > 0
 
+    async def get_by_project_id(self, project_id: str) -> List[BoardDocument]:
+        cursor = self.collection.find({"project_id": project_id})
+        return [BoardDocument.model_validate(doc) async for doc in cursor]
+
     async def get_by_page_id(self, page_id: str) -> List[BoardDocument]:
         cursor = self.collection.find({"page_id": page_id})
         return [BoardDocument.model_validate(doc) async for doc in cursor]

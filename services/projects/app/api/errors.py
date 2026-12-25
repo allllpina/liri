@@ -3,16 +3,22 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.core.exceptions import QueueUnavailableError
 from app.services.exceptions import (
     BusinessLogicError,
+    InputTooLargeError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
 )
 
 _STATUS_BY_EXCEPTION = {
     NotFoundError: 404,
     PermissionDeniedError: 403,
     BusinessLogicError: 400,
+    QueueUnavailableError: 503,
+    InputTooLargeError: 413,
+    RateLimitedError: 429,
 }
 
 

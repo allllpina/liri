@@ -11,9 +11,10 @@ import type {
   Board,
   Task,
   ProjectCostEvaluation,
-  AiEvaluationResponse,
   TokenResponse,
   TaskUpdate,
+  JobType,
+  Job,
 } from "../types";
 const url = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -76,11 +77,6 @@ export const projectService = {
   getCostEvaluation: async (projectId: string) =>
     projectsApi.get<ProjectCostEvaluation>(
       `/projects/${projectId}/cost-report`,
-    ),
-
-  getAiEvaluation: async (projectId: string) =>
-    projectsApi.post<AiEvaluationResponse>(
-      `/projects/${projectId}/ai-evaluation`,
     ),
 };
 
@@ -148,4 +144,12 @@ export const taskService = {
     projectsApi.post<{ status: string }>(`/tasks/${taskId}/move`, {
       to_board_id: toBoardId,
     }),
+};
+
+export const jobService = {
+  /** Queues a job: the answer says it exists, not that it is done (202). */
+  create: async (data: { type: JobType; project_id?: string }) =>
+    projectsApi.post<{ job_id: string; status: Job["status"] }>("/jobs", data),
+
+  get: async (jobId: string) => projectsApi.get<Job>(`/jobs/${jobId}`),
 };

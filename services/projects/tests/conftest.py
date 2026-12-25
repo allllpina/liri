@@ -8,6 +8,10 @@ The tests need a real MongoDB:
     docker run --rm -p 27017:27017 mongo:7
 Set REQUIRE_MONGO=1 (CI does) to fail instead of skip when Mongo is unreachable,
 so a broken service container can never produce a silently green build.
+
+The integration tests (tests/integration) also need Redis:
+    docker run --rm -p 6379:6379 redis:7.4-alpine
+REQUIRE_REDIS=1 works like REQUIRE_MONGO.
 """
 
 import os
@@ -17,6 +21,9 @@ from tests.helpers import JWT_KEY
 MONGO_HOST = os.environ.get("TEST_MONGO_HOST", "localhost")
 MONGO_PORT = int(os.environ.get("TEST_MONGO_PORT", "27017"))
 TEST_DB_NAME = "projects_test"
+REDIS_HOST = os.environ.get("TEST_REDIS_HOST", "localhost")
+REDIS_PORT = int(os.environ.get("TEST_REDIS_PORT", "6379"))
+REDIS_URL = f"redis://{REDIS_HOST}:{REDIS_PORT}/15"
 
 os.environ.update(
     {
@@ -25,8 +32,10 @@ os.environ.update(
         "DATABASE_NAME": TEST_DB_NAME,
         "FRONTEND_URL": "http://localhost:3000",
         "JWT_KEY": JWT_KEY,
-        "GOOGLE_AI_API_KEY": "test-not-a-real-key",
-        "GOOGLE_MODEL": "test-model",
+        "S3_ENDPOINT_URL": "http://localhost:3900",
+        "S3_ACCESS_KEY": "test-access-key",
+        "S3_SECRET_KEY": "test-secret-key",
+        "REDIS_URL": REDIS_URL,
     }
 )
 
@@ -50,6 +59,25 @@ def mongo_client():
         if os.environ.get("REQUIRE_MONGO") == "1":
             pytest.fail(message)
         pytest.skip(f"{message} (docker run --rm -p 27017:27017 mongo:7)")
+    yield client
+    client.close()
+
+
+@pytest.fixture(scope="session")
+def redis_client():
+    """A Redis connection for the integration tests; skips (or fails) like Mongo."""
+    import redis
+
+    assert REDIS_URL.endswith("/15")  # never flush a real database
+    client = redis.Redis.from_url(REDIS_URL)
+    try:
+        client.ping()
+    except redis.RedisError:
+        client.close()
+        message = f"Redis is not reachable at {REDIS_HOST}:{REDIS_PORT}"
+        if os.environ.get("REQUIRE_REDIS") == "1":
+            pytest.fail(message)
+        pytest.skip(f"{message} (docker run --rm -p 6379:6379 redis:7.4-alpine)")
     yield client
     client.close()
 

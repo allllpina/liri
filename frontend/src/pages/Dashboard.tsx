@@ -4,6 +4,7 @@ import { projectService } from "../api/services";
 import type { Project } from "../types";
 import { Link } from "react-router-dom";
 import CreateProjectModal from "../components/modals/CreateProjectModal";
+import HelloJobButton from "../components/dev/HelloJobButton";
 
 export default function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -31,10 +32,11 @@ export default function Dashboard() {
   return (
     <div className="p-8">
       {/* Заголовок (Тепер без зайвої кнопки) */}
-      <div className="max-w-6xl mx-auto mb-6">
+      <div className="max-w-6xl mx-auto mb-6 flex items-center justify-between">
         <h2 className="text-2xl font-bold text-gray-800 font-['Montserrat']">
           My Projects
         </h2>
+        {import.meta.env.DEV && <HelloJobButton />}
       </div>
 
       {isLoading && (

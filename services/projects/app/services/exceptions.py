@@ -14,3 +14,15 @@ class PermissionDeniedError(Exception):
     """Для помилок коли check_if_accessible повертає False"""
 
     pass
+
+
+class InputTooLargeError(Exception):
+    """The data for an AI job does not fit the model's budget."""
+
+    pass
+
+
+class RateLimitedError(Exception):
+    """The user, or the whole service, has used up what it may do for now."""
+
+    pass

@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -5,13 +6,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import register_exception_handlers
 from app.api.middleware import RequestContextMiddleware
-from app.api.routers import boards, health, pages, projects, tasks
+from app.api.routers import boards, health, jobs, pages, projects, tasks, user_socket
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.db.indexes import ensure_indexes
 from app.db.migrations import run_migrations
 from app.db.mongo import close_mongo_connection, connect_to_mongo, db_manager
 from app.realtime.hub import WSHub
+from app.realtime.subscriber import listen_for_events
 
 
 @asynccontextmanager
@@ -21,8 +23,14 @@ async def lifespan(app: FastAPI):
     await ensure_indexes(db_manager.db)
 
     app.state.SOCKETS = WSHub()
+    # Live updates from the worker. Not awaited: it runs for the life of the app.
+    listener = asyncio.create_task(
+        listen_for_events(settings.redis_url.get_secret_value(), app.state.SOCKETS)
+    )
     yield
 
+    listener.cancel()
+    await asyncio.gather(listener, return_exceptions=True)
     await close_mongo_connection()
 
 
@@ -52,6 +60,8 @@ app.include_router(pages.router)
 app.include_router(boards.router)
 app.include_router(tasks.router)
 app.include_router(health.router)
+app.include_router(jobs.router)
+app.include_router(user_socket.router)
 
 
 @app.get("/")

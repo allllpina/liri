@@ -48,3 +48,13 @@ def test_a_malformed_event_is_refused_without_raising():
 
 def test_broadcasting_to_an_empty_room_is_a_no_op():
     asyncio.run(WSHub().broadcast("nobody", EVENT))
+
+
+def test_a_job_update_is_a_valid_hub_message():
+    socket = FakeSocket()
+    hub = room_with(socket)
+    event = {"type": "job_updated", "job_id": "j1", "status": "running", "progress": 5}
+
+    asyncio.run(hub.broadcast("room", event))
+
+    assert socket.received == [{**event, "project_id": None, "error": None}]

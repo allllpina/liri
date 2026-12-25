@@ -3,19 +3,26 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError
 from pymongo.asynchronous.database import AsyncDatabase
 
+from app.core.config import get_settings
 from app.core.security import decode_jwt_token
 from app.db.mongo import get_database
+from app.jobs.queue import CeleryJobQueue
 from app.repositories import (
     AccessRepository,
     BoardRepository,
+    JobRepository,
     PageRepository,
     ProjectRepository,
     TaskRepository,
 )
 from app.services.board_service import BoardService
+from app.services.job_service import AiJobLimits, JobQueue, JobService
 from app.services.page_service import PageService
 from app.services.project_service import ProjectService
+from app.services.snapshot_service import SnapshotService
 from app.services.task_service import TaskService
+
+settings = get_settings()
 
 # --- ЗБИРАЄМО РЕПОЗИТОРІЇ ---
 # FastAPI автоматично викличе get_database() і передасть 'db' сюди
@@ -39,6 +46,14 @@ def get_project_repo(db: AsyncDatabase = Depends(get_database)) -> ProjectReposi
 
 def get_access_repo(db: AsyncDatabase = Depends(get_database)) -> AccessRepository:
     return AccessRepository(db)
+
+
+def get_job_repo(db: AsyncDatabase = Depends(get_database)) -> JobRepository:
+    return JobRepository(db)
+
+
+def get_job_queue() -> JobQueue:
+    return CeleryJobQueue()
 
 
 # --- ЗБИРАЄМО СЕРВІСИ (Ієрархічно) ---
@@ -96,6 +111,39 @@ def get_project_service(
         task_repo=task_repo,
         page_service=page_service,
         access_repo=access_repo,
+    )
+
+
+def get_snapshot_service(
+    project_repo: ProjectRepository = Depends(get_project_repo),
+    page_repo: PageRepository = Depends(get_page_repo),
+    board_repo: BoardRepository = Depends(get_board_repo),
+    task_repo: TaskRepository = Depends(get_task_repo),
+) -> SnapshotService:
+    return SnapshotService(
+        project_repo=project_repo,
+        page_repo=page_repo,
+        board_repo=board_repo,
+        task_repo=task_repo,
+        max_tokens=settings.ai_input_max_tokens,
+    )
+
+
+def get_job_service(
+    job_repo: JobRepository = Depends(get_job_repo),
+    access_repo: AccessRepository = Depends(get_access_repo),
+    queue: JobQueue = Depends(get_job_queue),
+    snapshots: SnapshotService = Depends(get_snapshot_service),
+) -> JobService:
+    return JobService(
+        job_repo=job_repo,
+        access_repo=access_repo,
+        queue=queue,
+        snapshots=snapshots,
+        limits=AiJobLimits(
+            per_user_per_day=settings.ai_jobs_per_user_per_day,
+            per_day=settings.ai_jobs_per_day,
+        ),
     )
 
 
