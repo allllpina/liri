@@ -4,6 +4,7 @@ importing the task code) and by the worker (which registers them)."""
 TASK_NAMES: dict[str, str] = {
     "hello": "jobs.hello",
     "prioritize": "jobs.prioritize",
+    "document_to_project": "jobs.document_to_project",
 }
 
 # A maintenance task, not a job type: nobody enqueues it, Celery beat does.

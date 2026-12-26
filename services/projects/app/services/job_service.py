@@ -22,10 +22,13 @@ from .permissions import ensure_role
 JOB_ROLES: dict[JobType, Role] = {
     "hello": "editor",
     "prioritize": "editor",
+    "document_to_project": "editor",
 }
 
 # Types that work on a project, so they cannot be started without one.
 PROJECT_JOBS: set[JobType] = {"prioritize"}
+# Types that need an uploaded file: they are started by POST /documents only.
+FILE_JOBS: set[JobType] = {"document_to_project"}
 
 # Types that call a language model: these are the ones limited below.
 AI_JOBS: set[JobType] = {"prioritize"}
@@ -72,6 +75,10 @@ class JobService:
         Everything the worker needs is prepared here, because the worker has no
         access to the project database: for "prioritize", a snapshot of the project.
         """
+        if data.type in FILE_JOBS:
+            raise BusinessLogicError(
+                f"A '{data.type}' job starts with a file: use POST /documents"
+            )
         if data.type in PROJECT_JOBS and not data.project_id:
             raise BusinessLogicError(f"A '{data.type}' job needs a project_id")
         if data.project_id:
