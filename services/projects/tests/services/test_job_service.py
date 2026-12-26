@@ -381,7 +381,6 @@ def test_someone_without_access_learns_nothing_from_the_limits():
 
 def test_the_limits_apply_to_every_ai_job_type():
     assert AI_JOBS <= set(get_args(JobType))
-    assert AI_JOBS == {"prioritize"}
     assert AI_JOBS == {"prioritize", "document_to_project"}
 
 
@@ -420,9 +419,14 @@ def test_an_uploaded_document_is_stored_and_queued():
 @pytest.mark.parametrize(
     ("filename", "content", "error"),
     [
-        ("a.pdf", b"text", BusinessLogicError),
-        ("a.txt", b"%PDF-1.7", BusinessLogicError),
-        ("a.txt", b"a" * (MAX_DOCUMENT_BYTES + 1), InputTooLargeError),
+        pytest.param("a.pdf", b"text", BusinessLogicError, id="wrong_extension"),
+        pytest.param("a.txt", b"%PDF-1.7", BusinessLogicError, id="pdf_magic_bytes"),
+        pytest.param(
+            "a.txt",
+            b"a" * (MAX_DOCUMENT_BYTES + 1),
+            InputTooLargeError,
+            id="too_large",
+        ),
     ],
 )
 def test_a_refused_file_is_neither_stored_nor_counted(filename, content, error):

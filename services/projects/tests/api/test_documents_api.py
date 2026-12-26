@@ -59,9 +59,14 @@ def test_an_upload_needs_a_signed_in_user(client, files):
 @pytest.mark.parametrize(
     ("name", "content", "status"),
     [
-        ("spec.pdf", b"text", 400),
-        ("spec.txt", b"", 400),
-        ("spec.txt", b"a" * (MAX_DOCUMENT_BYTES + 1), 413),
+        pytest.param("spec.pdf", b"text", 400, id="wrong_extension"),
+        pytest.param("spec.txt", b"", 400, id="empty_file"),
+        pytest.param(
+            "spec.txt",
+            b"a" * (MAX_DOCUMENT_BYTES + 1),
+            413,
+            id="too_large",
+        ),
     ],
 )
 def test_a_refused_file_gets_a_readable_answer(
