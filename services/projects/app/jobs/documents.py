@@ -6,12 +6,14 @@ that turns the text into a project proposal comes next.
 
 import asyncio
 from collections.abc import Callable
+from pathlib import PurePosixPath
 from typing import Protocol
 
-from app.core.documents import DocumentError, extract_text
+from app.core.documents import DocumentError
 from app.core.exceptions import JobError, StorageUnavailableError
 from app.core.tokens import estimate_tokens
 from app.db.models import JobDocument
+from app.jobs.extraction import read_text
 from app.jobs.runner import ReportProgress, Work
 
 PREVIEW_CHARS = 500
@@ -34,16 +36,21 @@ def document_work(create_storage: Callable[[], FileSource]) -> Work:
             ) from exc
         await report_progress(50)
 
+        limit = job.input["max_tokens"]
+        # A token is at most about 3 characters, so a text cut here is still
+        # over the limit, and nothing longer is ever read.
+        max_chars = limit * 3 + 1
         try:
-            text = extract_text(content)
+            text = await read_text(
+                content, PurePosixPath(job.file_key).suffix, max_chars
+            )
         except DocumentError as exc:
             raise JobError(str(exc)) from exc
 
         tokens = estimate_tokens(text)
-        limit = job.input["max_tokens"]
         if tokens > limit:
             raise JobError(
-                f"The document is too long for the AI: about {tokens} tokens, "
+                f"The document is too long for the AI: at least {tokens} tokens, "
                 f"and the limit is {limit}. Shorten it or upload a part of it."
             )
         return {

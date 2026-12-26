@@ -8,8 +8,8 @@ from app.core.documents import (
     CONTENT_TYPES,
     MAX_DOCUMENT_BYTES,
     DocumentError,
+    check_document,
     document_extension,
-    extract_text,
 )
 from app.core.exceptions import QueueUnavailableError
 from app.db.models import JobDocument, JobType, Role
@@ -132,7 +132,7 @@ class JobService:
         try:
             extension = document_extension(filename)
             # Refuse a broken file before it takes storage and a daily analysis.
-            extract_text(content)
+            check_document(content, extension)
         except DocumentError as err:
             raise BusinessLogicError(str(err)) from err
         await self._ensure_within_ai_limits(user_id)

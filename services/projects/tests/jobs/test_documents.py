@@ -65,7 +65,7 @@ def test_the_result_describes_the_text_of_the_stored_file():
 def test_a_document_exactly_at_the_budget_is_accepted_and_one_over_is_not():
     content = b"a" * 30  # estimated as 10 tokens
     assert run(FakeSource(content), max_tokens=10)["estimated_tokens"] == 10
-    with pytest.raises(JobError, match="about 10 tokens, and the limit is 9"):
+    with pytest.raises(JobError, match="at least 10 tokens, and the limit is 9"):
         run(FakeSource(content), max_tokens=9)
 
 
@@ -77,3 +77,8 @@ def test_a_storage_failure_tells_the_user_to_upload_again():
 def test_an_unusable_file_fails_with_its_reason():
     with pytest.raises(JobError, match="empty"):
         run(FakeSource(b"   "))
+
+
+def test_a_long_text_is_cut_and_still_refused():
+    with pytest.raises(JobError, match="at least 11 tokens"):
+        run(FakeSource(b"a" * 1000), max_tokens=10)
