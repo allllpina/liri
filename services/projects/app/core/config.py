@@ -26,7 +26,17 @@ class _MongoSettings(BaseSettings):
     database_password: SecretStr | None = None
 
 
-class Settings(_MongoSettings):
+class S3Settings(BaseSettings):
+    """Object storage (any S3-compatible server): the API writes, the worker reads."""
+
+    s3_endpoint_url: str
+    s3_access_key: SecretStr
+    s3_secret_key: SecretStr
+    s3_bucket: str = "liri-documents"
+    s3_region: str = "us-east-1"
+
+
+class Settings(_MongoSettings, S3Settings):
     frontend_url: str
 
     jwt_key: SecretStr
@@ -45,13 +55,6 @@ class Settings(_MongoSettings):
     ai_jobs_per_user_per_day: int = 10
     ai_jobs_per_day: int = 50
 
-    # Object storage (any S3-compatible server)
-    s3_endpoint_url: str
-    s3_access_key: SecretStr
-    s3_secret_key: SecretStr
-    s3_bucket: str = "liri-documents"
-    s3_region: str = "us-east-1"
-
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",
         env_file_encoding="utf-8",
@@ -59,7 +62,7 @@ class Settings(_MongoSettings):
     )
 
 
-class WorkerSettings(_MongoSettings):
+class WorkerSettings(_MongoSettings, S3Settings):
     """What the ai_worker container needs, and nothing more: it does not get the
     JWT key, the frontend URL or the Google keys of the API."""
 

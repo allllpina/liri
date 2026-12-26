@@ -10,7 +10,7 @@ must call these methods through `asyncio.to_thread(...)`.
 import boto3
 from botocore.client import Config
 
-from app.core.config import Settings
+from app.core.config import S3Settings
 
 
 class ObjectStorage:
@@ -19,7 +19,7 @@ class ObjectStorage:
         self.bucket = bucket
 
     @classmethod
-    def from_settings(cls, settings: Settings) -> "ObjectStorage":
+    def from_settings(cls, settings: S3Settings) -> "ObjectStorage":
         client = boto3.client(
             "s3",
             endpoint_url=settings.s3_endpoint_url,

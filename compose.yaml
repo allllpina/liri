@@ -194,6 +194,12 @@ services:
       LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
       LLM_MAX_WAIT_SECONDS: ${LLM_MAX_WAIT_SECONDS:-60}
 
+      S3_ENDPOINT_URL: http://garage:3900
+      S3_REGION: garage
+      S3_BUCKET: ${S3_BUCKET:-liri-documents}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+
     healthcheck:
       # "inspect ping" exits non-zero when the worker does not answer.
       test:
