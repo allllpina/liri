@@ -68,6 +68,13 @@ export default function Dashboard() {
             </span>
           </button>
 
+          <Link
+            to="/new-from-document"
+            className="flex flex-col items-center justify-center h-48 border-2 border-dashed border-gray-300 rounded-xl hover:border-[#1B5448] hover:bg-green-50 transition bg-white text-gray-500 font-medium hover:text-[#1B5448]"
+          >
+            Project from a document
+          </Link>
+
           {/* Список проектів */}
           {projects.map((project) => (
             <Link

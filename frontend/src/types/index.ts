@@ -160,7 +160,7 @@ export interface TaskUpdate {
 }
 
 // --- Background jobs ---
-export type JobType = "hello" | "prioritize";
+export type JobType = "hello" | "prioritize" | "document_to_project";
 export type JobStatus = "queued" | "running" | "succeeded" | "failed";
 
 export interface Job {
@@ -190,4 +190,10 @@ export interface PrioritizationProposal {
   kind: "prioritization";
   items: PriorityProposalItem[];
   skipped_task_ids: string[]; // tasks the AI gave no usable priority for
+}
+
+export interface DocumentSummary {
+  characters: number;
+  estimated_tokens: number;
+  preview: string;
 }

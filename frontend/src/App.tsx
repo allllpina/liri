@@ -13,6 +13,7 @@ import PageView from "./pages/PageView";
 import ProjectAI from "./pages/ProjectAI";
 import OAuthCallbackPage from "./pages/OAuthCallbackPage";
 import { JobEventsProvider } from "./context/JobEventsContext";
+import DocumentProject from "./pages/DocumentProject";
 
 const PrivateRoute = () => {
   const { user, isLoading } = useAuth();
@@ -47,6 +48,9 @@ function App() {
           <Route element={<PrivateRoute />}>
             {/* 1. Головна: Дашборд */}
             <Route path="/" element={<Dashboard />} />
+
+            {/* New from document logic */}
+            <Route path="/new-from-document" element={<DocumentProject />} />
 
             {/* 2. Проект: Має свій Outlet для сторінок */}
             <Route path="/project/:projectId" element={<ProjectView />}>

@@ -153,3 +153,16 @@ export const jobService = {
 
   get: async (jobId: string) => projectsApi.get<Job>(`/jobs/${jobId}`),
 };
+
+export const documentService = {
+  /** Uploads a document for a new project; the answer is a job to follow. */
+  upload: async (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    // The client's default is JSON, which would make axios turn the form (and
+    // lose the file) into JSON. With this header the browser adds the boundary.
+    return projectsApi.post<{ job_id: string }>("/documents", body, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+};
