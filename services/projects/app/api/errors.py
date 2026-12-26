@@ -3,7 +3,7 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.core.exceptions import QueueUnavailableError
+from app.core.exceptions import QueueUnavailableError, StorageUnavailableError
 from app.services.exceptions import (
     BusinessLogicError,
     InputTooLargeError,
@@ -19,6 +19,7 @@ _STATUS_BY_EXCEPTION = {
     QueueUnavailableError: 503,
     InputTooLargeError: 413,
     RateLimitedError: 429,
+    StorageUnavailableError: 503,
 }
 
 

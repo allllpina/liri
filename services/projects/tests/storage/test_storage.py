@@ -3,6 +3,7 @@ import pytest
 from moto import mock_aws
 
 from app.core.config import get_settings
+from app.core.exceptions import StorageUnavailableError
 from app.storage.s3 import ObjectStorage
 
 
@@ -18,9 +19,15 @@ def test_put_get_delete(storage):
     storage.put("a/b.txt", b"hello", "text/plain")
     assert storage.get("a/b.txt") == b"hello"
     storage.delete("a/b.txt")
-    with pytest.raises(Exception, match="NoSuchKey"):
+    with pytest.raises(StorageUnavailableError):
         storage.get("a/b.txt")
 
 
 def test_from_settings_uses_the_configured_bucket():
     assert ObjectStorage.from_settings(get_settings()).bucket == "liri-documents"
+
+
+def test_a_failed_write_is_reported_as_unavailable_storage(storage):
+    missing = ObjectStorage(storage._client, "no-such-bucket")
+    with pytest.raises(StorageUnavailableError):
+        missing.put("a", b"x", "text/plain")

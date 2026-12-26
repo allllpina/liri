@@ -7,10 +7,15 @@ boto3 is blocking. The Celery worker is synchronous anyway; async code (FastAPI)
 must call these methods through `asyncio.to_thread(...)`.
 """
 
+from collections.abc import Generator
+from contextlib import contextmanager
+
 import boto3
 from botocore.client import Config
+from botocore.exceptions import BotoCoreError, ClientError
 
 from app.core.config import S3Settings
+from app.core.exceptions import StorageUnavailableError
 
 
 class ObjectStorage:
@@ -37,12 +42,27 @@ class ObjectStorage:
         return cls(client, settings.s3_bucket)
 
     def put(self, key: str, data: bytes, content_type: str) -> None:
-        self._client.put_object(
-            Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
-        )
+        with _storage_errors():
+            self._client.put_object(
+                Bucket=self.bucket, Key=key, Body=data, ContentType=content_type
+            )
 
     def get(self, key: str) -> bytes:
-        return self._client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        with _storage_errors():
+            response = self._client.get_object(Bucket=self.bucket, Key=key)
+            return response["Body"].read()
 
     def delete(self, key: str) -> None:
-        self._client.delete_object(Bucket=self.bucket, Key=key)
+        with _storage_errors():
+            self._client.delete_object(Bucket=self.bucket, Key=key)
+
+
+@contextmanager
+def _storage_errors() -> Generator[None]:
+    """Callers must not depend on boto3's exception types."""
+    try:
+        yield
+    except (BotoCoreError, ClientError) as err:
+        raise StorageUnavailableError(
+            "File storage is unavailable, try again later"
+        ) from err
