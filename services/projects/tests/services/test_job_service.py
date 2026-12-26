@@ -4,7 +4,8 @@ from typing import get_args
 
 import pytest
 
-from app.core.exceptions import QueueUnavailableError
+from app.core.documents import MAX_DOCUMENT_BYTES
+from app.core.exceptions import QueueUnavailableError, StorageUnavailableError
 from app.db.models import JobDocument, JobType
 from app.schemas.jobs import JobCreate
 from app.services.exceptions import (
@@ -77,6 +78,17 @@ class FakeQueue:
         self.enqueued.append((job_id, job_type))
 
 
+class FakeFiles:
+    def __init__(self, error: Exception | None = None):
+        self.error = error
+        self.objects: dict[str, tuple[bytes, str]] = {}
+
+    def put(self, key: str, data: bytes, content_type: str) -> None:
+        if self.error:
+            raise self.error
+        self.objects[key] = (data, content_type)
+
+
 class FakeSnapshots:
     """Takes the snapshot of a project that has the given tasks."""
 
@@ -102,6 +114,7 @@ def make_service(roles=None, queue=None, snapshots=None, limits=None):
         FakeAccessRepo(roles or {}),
         queue,
         snapshots,
+        FakeFiles(),
         limits=limits or AiJobLimits(),
     )
     return service, repo, queue
@@ -369,6 +382,7 @@ def test_someone_without_access_learns_nothing_from_the_limits():
 def test_the_limits_apply_to_every_ai_job_type():
     assert AI_JOBS <= set(get_args(JobType))
     assert AI_JOBS == {"prioritize"}
+    assert AI_JOBS == {"prioritize", "document_to_project"}
 
 
 def test_other_peoples_jobs_do_not_use_up_my_personal_daily_limit():
@@ -381,3 +395,75 @@ def test_other_peoples_jobs_do_not_use_up_my_personal_daily_limit():
     asyncio.run(service.create_job(prioritize(), 1))
 
     assert len(queue.enqueued) == 1
+
+
+def upload(service, filename="Spec.MD", content=b"# Plan", user_id=1):
+    return asyncio.run(service.create_document_job(filename, content, user_id))
+
+
+def test_an_uploaded_document_is_stored_and_queued():
+    service, repo, queue = make_service()
+
+    job = upload(service)
+
+    assert job.file_key == f"documents/1/{job.id}.md"
+    assert service.files.objects == {job.file_key: (b"# Plan", "text/markdown")}
+    assert job.input == {"max_tokens": 3500}
+    assert (job.type, job.status, job.project_id) == (
+        "document_to_project",
+        "queued",
+        None,
+    )
+    assert queue.enqueued == [(job.id, "document_to_project")]
+
+
+@pytest.mark.parametrize(
+    ("filename", "content", "error"),
+    [
+        ("a.pdf", b"text", BusinessLogicError),
+        ("a.txt", b"%PDF-1.7", BusinessLogicError),
+        ("a.txt", b"a" * (MAX_DOCUMENT_BYTES + 1), InputTooLargeError),
+    ],
+)
+def test_a_refused_file_is_neither_stored_nor_counted(filename, content, error):
+    service, repo, queue = make_service()
+
+    with pytest.raises(error):
+        upload(service, filename, content)
+
+    assert service.files.objects == {} and repo.jobs == {} and queue.enqueued == []
+
+
+def test_a_file_of_exactly_the_maximum_size_is_accepted():
+    service, _, _ = make_service()
+    assert upload(service, "a.txt", b"a" * MAX_DOCUMENT_BYTES).status == "queued"
+
+
+def test_uploads_are_limited_like_other_ai_jobs():
+    service, repo, _ = make_service(limits=AiJobLimits(per_user_per_day=1))
+    first = upload(service)
+    repo.jobs[first.id]["status"] = "succeeded"
+
+    with pytest.raises(RateLimitedError):
+        upload(service)
+
+    assert len(service.files.objects) == 1
+
+
+def test_nothing_is_recorded_when_storage_is_down():
+    service, repo, queue = make_service()
+    service.files.error = StorageUnavailableError("down")
+
+    with pytest.raises(StorageUnavailableError):
+        upload(service)
+
+    assert repo.jobs == {} and queue.enqueued == []
+
+
+def test_a_document_job_cannot_be_started_without_a_file():
+    service, repo, _ = make_service()
+
+    with pytest.raises(BusinessLogicError, match="POST /documents"):
+        asyncio.run(service.create_job(JobCreate(type="document_to_project"), 1))
+
+    assert repo.jobs == {}

@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError
@@ -16,11 +18,12 @@ from app.repositories import (
     TaskRepository,
 )
 from app.services.board_service import BoardService
-from app.services.job_service import AiJobLimits, JobQueue, JobService
+from app.services.job_service import AiJobLimits, FileStore, JobQueue, JobService
 from app.services.page_service import PageService
 from app.services.project_service import ProjectService
 from app.services.snapshot_service import SnapshotService
 from app.services.task_service import TaskService
+from app.storage.s3 import ObjectStorage
 
 settings = get_settings()
 
@@ -54,6 +57,12 @@ def get_job_repo(db: AsyncDatabase = Depends(get_database)) -> JobRepository:
 
 def get_job_queue() -> JobQueue:
     return CeleryJobQueue()
+
+
+@lru_cache
+def get_file_store() -> FileStore:
+    # One client for the whole process: boto3 clients are costly to create.
+    return ObjectStorage.from_settings(settings)
 
 
 # --- ЗБИРАЄМО СЕРВІСИ (Ієрархічно) ---
@@ -134,6 +143,7 @@ def get_job_service(
     access_repo: AccessRepository = Depends(get_access_repo),
     queue: JobQueue = Depends(get_job_queue),
     snapshots: SnapshotService = Depends(get_snapshot_service),
+    files: FileStore = Depends(get_file_store),
 ) -> JobService:
     return JobService(
         job_repo=job_repo,
@@ -144,6 +154,8 @@ def get_job_service(
             per_user_per_day=settings.ai_jobs_per_user_per_day,
             per_day=settings.ai_jobs_per_day,
         ),
+        files=files,
+        document_max_tokens=settings.ai_input_max_tokens,
     )
 
 

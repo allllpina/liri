@@ -11,16 +11,21 @@ import time
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
+import boto3
 import pytest
 from celery.contrib.testing.worker import start_worker
+from moto import mock_aws
 
 from app.ai.llm import LLMRateLimitError
 from app.ai.prioritization import PrioritizationAnswer, PriorityItem
+from app.api.deps import get_file_store
 from app.jobs import hello as hello_module
 from app.jobs import tasks as tasks_module
 from app.jobs.celery_app import celery_app
 from app.jobs.tasks import reap_stuck_jobs_task
+from app.main import app
 from app.realtime.pubsub import EVENTS_CHANNEL
+from app.storage.s3 import ObjectStorage
 from tests.api.test_jobs_api import project_with_tasks
 from tests.fakes import FakeLLM
 from tests.helpers import ALICE, make_token
@@ -213,3 +218,30 @@ def test_a_busy_model_fails_the_job_with_a_message_for_the_user(
     job = client.get(f"/jobs/{job_id}", headers=alice).json()
     assert job["status"] == "failed" and job["result"] is None
     assert job["error"] == messages[-1]["error"]
+
+
+def test_an_uploaded_document_reaches_the_worker_and_is_read(
+    client, alice, worker, monkeypatch
+):
+    with mock_aws():  # one in-memory S3 for the API and the worker thread
+        s3 = boto3.client("s3", region_name="us-east-1")
+        s3.create_bucket(Bucket="docs-test")
+        storage = ObjectStorage(s3, "docs-test")
+        app.dependency_overrides[get_file_store] = lambda: storage
+        monkeypatch.setattr(
+            tasks_module.ObjectStorage, "from_settings", lambda settings: storage
+        )
+        try:
+            with user_socket(client) as ws:
+                response = client.post(
+                    "/documents",
+                    headers=alice,
+                    files={"file": ("plan.md", "# Ціль".encode(), "text/markdown")},
+                )
+                messages = read_until_finished(ws)
+        finally:
+            app.dependency_overrides.pop(get_file_store, None)
+
+    assert messages[-1]["status"] == "succeeded"
+    job = client.get(f"/jobs/{response.json()['job_id']}", headers=alice).json()
+    assert job["result"]["preview"] == "# Ціль"
