@@ -58,7 +58,10 @@ export default function DocumentProject() {
               e.preventDefault();
               if (!isBusy) setDragging(true);
             }}
-            onDragLeave={() => setDragging(false)}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                setDragging(false);
+            }}
             onDrop={(e) => {
               e.preventDefault();
               setDragging(false);
@@ -66,7 +69,7 @@ export default function DocumentProject() {
               setFile(e.dataTransfer.files?.[0] ?? null);
               setJobId(null);
             }}
-            className={`block mb-4 p-6 rounded-lg border-2 border-dashed text-center transition-colors ${
+            className={`block mb-4 p-6 rounded-lg border-2 border-dashed text-center transition-colors focus-within:ring-2 focus-within:ring-[#1B5448] ${
               isBusy
                 ? "opacity-50 cursor-not-allowed border-gray-200"
                 : dragging
@@ -76,13 +79,13 @@ export default function DocumentProject() {
           >
             <input
               type="file"
-              accept=".txt,.md"
+              accept=".txt,.md,.pdf,.docx"
               disabled={isBusy}
               onChange={(e) => {
                 setFile(e.target.files?.[0] ?? null);
                 setJobId(null);
               }}
-              className="hidden"
+              className="sr-only"
             />
             <span className="text-sm text-gray-700">
               {file ? (
