@@ -92,7 +92,7 @@ def test_a_bad_item_is_asked_again_and_the_better_answer_wins():
         [answer(("A", [1]), ("B", [7])), answer(("A", [1]), ("B", [2]))],
     )
 
-    run = extract("a\nb", llm)
+    run = extract("a\nB", llm)
 
     assert [r.text for r in run.requirements] == ["A", "B"]
     assert "points to no line" in llm.calls[1]["user"]
@@ -101,7 +101,7 @@ def test_a_bad_item_is_asked_again_and_the_better_answer_wins():
 
 def test_a_worse_second_answer_does_not_replace_the_first():
     llm = FakeLLM([answer(("A", [1]), ("B", [7])), answer(("B", [7]))])
-    assert [r.text for r in extract("a\nb", llm).requirements] == ["A"]
+    assert [r.text for r in extract("a\nB", llm).requirements] == ["A"]
 
 
 def test_finding_nothing_is_a_result_not_a_failure():
@@ -177,3 +177,47 @@ def test_the_request_groq_gets_is_strict_and_keeps_the_document_apart():
 def test_a_long_line_is_not_cut_in_the_middle_of_a_word():
     text = ("слово " * 100).strip()
     assert " ".join(split_lines(text)) == text
+
+
+def test_wrapped_markdown_lines_are_put_back_together():
+    # As in a real specification: hard-wrapped list items.
+    text = """### Work Orders
+-   **FR-031:** Each work order references one equipment item and
+    contains title, description, and creation
+    timestamp.
+-   **FR-033:** Status values are Open, Assigned, In
+    Progress, and Completed.
+-   **FR-034:** Managers assign work."""
+
+    assert split_lines(text) == [
+        "### Work Orders",
+        "FR-031: Each work order references one equipment item and contains title, "
+        "description, and creation timestamp.",
+        "FR-033: Status values are Open, Assigned, In Progress, and Completed.",
+        "FR-034: Managers assign work.",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "lines"),
+    [
+        # plain text (a PDF, say) wrapped in the middle of a sentence
+        (
+            "The system sends an\nemail to the user.",
+            ["The system sends an email to the user."],
+        ),
+        # but separate statements stay separate
+        ("Login by email\nPassword reset", ["Login by email", "Password reset"]),
+        ("First.\nsecond", ["First.", "second"]),
+        ("Goals\n\nand scope", ["Goals", "and scope"]),
+        ("# title\nmore text", ["# title", "more text"]),
+        ("Intro text\n- item", ["Intro text", "item"]),
+        ("- Roles:\n  - admin\n  - viewer", ["Roles:", "admin", "viewer"]),
+        (
+            "Sections for Maintenance,\nWork Orders",
+            ["Sections for Maintenance, Work Orders"],
+        ),
+    ],
+)
+def test_only_an_unfinished_sentence_is_joined(text, lines):
+    assert split_lines(text) == lines

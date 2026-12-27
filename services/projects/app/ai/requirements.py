@@ -48,11 +48,47 @@ class RequirementsAnswer(BaseModel):
     requirements: list[RequirementItem]
 
 
+# A list item, a heading, a table row or a quote: never the rest of a sentence.
+_NEW_BLOCK = re.compile(r"(?:[-*+•]|\d+[.)])\s|[#|>]")
+_BULLET = re.compile(r"^[-*+•]\s+")
+
+
+def _goes_on(previous: str, raw: str, in_list: bool) -> bool:
+    """Is `raw`, which starts no new block, the rest of the previous line?"""
+    if in_list and raw[0].isspace():  # indented under a list item
+        return True
+    if previous.endswith((".", "!", "?", ":", ";")):
+        return False
+    return previous.endswith(",") or raw.strip()[0].islower()
+
+
+def _join_wrapped(text: str) -> list[str]:
+    """Puts back together sentences that a file breaks over several lines."""
+    joined: list[str] = []
+    open_line = False  # may the next line continue the last one?
+    in_list = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            open_line = False
+            continue
+        new_block = _NEW_BLOCK.match(line) is not None
+        continues = open_line and not new_block and _goes_on(joined[-1], raw, in_list)
+        if continues:
+            joined[-1] += " " + line
+        else:
+            joined.append(line)
+            in_list = new_block
+            open_line = not line.startswith(("#", "|"))
+    return joined
+
+
 def split_lines(text: str) -> list[str]:
-    """The pieces the model can point at: lines, long ones split into sentences."""
+    """The pieces the model can point at: one per sentence group, without the
+    Markdown decoration (it only costs tokens and clutters the quotes)."""
     lines = []
-    for line in text.splitlines():
-        line = line.strip()
+    for line in _join_wrapped(text):
+        line = _BULLET.sub("", line).replace("**", "").strip()
         while len(line) > LINE_LIMIT:
             # The last sentence end that fits, else the last space, else a hard cut.
             ends = [m.end() for m in re.finditer(r"[.!?;]\s", line[:LINE_LIMIT])]
