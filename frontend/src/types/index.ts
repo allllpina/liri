@@ -192,8 +192,17 @@ export interface PrioritizationProposal {
   skipped_task_ids: string[]; // tasks the AI gave no usable priority for
 }
 
-export interface DocumentSummary {
+// --- The result of a "document_to_project" job (the plan comes next) ---
+export interface Requirement {
+  id: string;
+  text: string;
+  quote: string; // copied from the document, not written by the model
+}
+
+export interface DocumentAnalysis {
+  kind: "document_analysis";
   characters: number;
   estimated_tokens: number;
   preview: string;
+  requirements: Requirement[];
 }

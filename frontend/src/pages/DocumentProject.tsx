@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { documentService } from "../api/services";
 import { useNotify } from "../components/toast/notify";
 import { useJob } from "../hooks/useJob";
-import type { DocumentSummary } from "../types";
+import type { DocumentAnalysis } from "../types";
 
 // The server enforces the same limit; this only saves a pointless upload.
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -19,9 +19,9 @@ export default function DocumentProject() {
   const isFinished = job?.status === "succeeded" || job?.status === "failed";
   const isBusy = uploading || (jobId !== null && !isFinished);
   const isTooLarge = file !== null && file.size > MAX_BYTES;
-  const summary =
+  const analysis =
     job?.status === "succeeded"
-      ? (job.result as unknown as DocumentSummary)
+      ? (job.result as unknown as DocumentAnalysis)
       : null;
 
   const upload = async () => {
@@ -50,8 +50,12 @@ export default function DocumentProject() {
 
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
           <p className="text-gray-700 mb-4">
-            Upload a .txt or .md file in UTF-8. For now it is only read: you see
-            what the AI would get.
+            Upload a PDF, DOCX, TXT or MD file. The AI lists the requirements it
+            finds; no project is created yet.
+          </p>
+          <p className="text-xs text-gray-400 mb-4">
+            The text of the document is sent to an external AI provider. Do not
+            upload anything confidential.
           </p>
           <label
             onDragOver={(e) => {
@@ -109,22 +113,37 @@ export default function DocumentProject() {
             disabled={!file || isTooLarge || isBusy}
             className="px-4 py-2 rounded-lg bg-[#1B5448] text-white hover:opacity-90 disabled:opacity-50"
           >
-            {isBusy ? "Reading…" : "Upload"}
+            {isBusy ? `Analyzing… ${job?.progress ?? 0}%` : "Upload"}
           </button>
           {job?.status === "failed" && (
             <p className="text-red-600 mt-4">{job.error}</p>
           )}
         </div>
 
-        {summary && (
+        {analysis && (
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-4">
-            <p className="text-sm text-gray-500 mb-3">
-              {summary.characters} characters, about {summary.estimated_tokens}{" "}
-              tokens
-            </p>
-            <pre className="whitespace-pre-wrap break-words text-sm text-gray-700">
-              {summary.preview}
-            </pre>
+            <h3 className="font-bold text-gray-800 mb-3">
+              Requirements ({analysis.requirements.length})
+            </h3>
+            <ol className="list-decimal pl-5 space-y-3">
+              {analysis.requirements.map((item) => (
+                <li key={item.id} className="text-gray-800">
+                  {item.text}
+                  <p className="text-xs text-gray-500 border-l-2 border-gray-200 pl-2 mt-1">
+                    {item.quote}
+                  </p>
+                </li>
+              ))}
+            </ol>
+            <details className="mt-4 text-sm text-gray-500">
+              <summary className="cursor-pointer">
+                Text read from the file: {analysis.characters} characters, about{" "}
+                {analysis.estimated_tokens} tokens
+              </summary>
+              <pre className="whitespace-pre-wrap break-words mt-2">
+                {analysis.preview}
+              </pre>
+            </details>
           </div>
         )}
       </div>
