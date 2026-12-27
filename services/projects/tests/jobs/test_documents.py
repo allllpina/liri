@@ -84,9 +84,11 @@ def test_the_result_describes_the_text_of_the_stored_file():
 
 
 def test_a_document_exactly_at_the_budget_is_accepted_and_one_over_is_not():
-    content = b"a" * 30  # estimated as 10 tokens
+    content = b"a" * 40  # estimated as 10 tokens
     assert run(FakeSource(content), max_tokens=10)["estimated_tokens"] == 10
-    with pytest.raises(JobError, match="at least 10 tokens, and the limit is 9"):
+    with pytest.raises(
+        JobError, match="about 36 characters of English text or 13 of Cyrillic"
+    ):
         run(FakeSource(content), max_tokens=9)
 
 
@@ -101,7 +103,7 @@ def test_an_unusable_file_fails_with_its_reason():
 
 
 def test_a_long_text_is_cut_and_still_refused():
-    with pytest.raises(JobError, match="at least 11 tokens"):
+    with pytest.raises(JobError, match="too long"):
         run(FakeSource(b"a" * 1000), max_tokens=10)
 
 
@@ -122,3 +124,9 @@ def test_a_refused_document_never_reaches_the_model():
 def test_a_busy_model_is_explained_to_the_user():
     with pytest.raises(JobError, match="busy"):
         run(FakeSource(b"text"), llm=FakeLLM([LLMRateLimitError("429")]))
+
+
+def test_an_english_specification_of_eleven_thousand_characters_fits():
+    # The size of a real document that the first, rougher estimate refused.
+    text = b"The system shall work. " * 488  # 11,224 characters
+    assert run(FakeSource(text))["characters"] > 11_000

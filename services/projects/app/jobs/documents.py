@@ -14,7 +14,11 @@ from app.ai.llm import LLMClient
 from app.ai.requirements import extract_requirements
 from app.core.documents import DocumentError
 from app.core.exceptions import JobError, StorageUnavailableError
-from app.core.tokens import estimate_tokens
+from app.core.tokens import (
+    ASCII_CHARS_PER_TOKEN,
+    OTHER_CHARS_PER_TOKEN,
+    estimate_tokens,
+)
 from app.db.models import JobDocument
 from app.jobs.extraction import read_text
 from app.jobs.llm_errors import llm_errors_as_job_errors
@@ -50,7 +54,8 @@ def document_work(
         limit = job.input["max_tokens"]
         # A token is at most about 3 characters, so a text cut here is still
         # over the limit, and nothing longer is ever read.
-        max_chars = limit * 3 + 1
+        # No text of this length fits the budget, so nothing longer is ever read.
+        max_chars = limit * ASCII_CHARS_PER_TOKEN + 1
         try:
             text = await read_text(
                 content, PurePosixPath(job.file_key).suffix, max_chars
@@ -60,9 +65,12 @@ def document_work(
 
         tokens = estimate_tokens(text)
         if tokens > limit:
+            # No count of "your" tokens: the text may have been cut while reading.
             raise JobError(
-                f"The document is too long for the AI: at least {tokens} tokens, "
-                f"and the limit is {limit}. Shorten it or upload a part of it."
+                "The document is too long for the AI: the limit is about "
+                f"{limit * ASCII_CHARS_PER_TOKEN:,} characters of English text or "
+                f"{int(limit * OTHER_CHARS_PER_TOKEN):,} of Cyrillic. "
+                "Shorten it or upload a part of it."
             )
 
         await report_progress(20)
