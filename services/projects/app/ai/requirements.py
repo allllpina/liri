@@ -32,7 +32,7 @@ The user message holds the document between <document> tags, one numbered line p
 
 A requirement is something the project must deliver, do or respect. Skip introductions, greetings and background. Merge duplicates.
 
-For every requirement give "text": one sentence of at most 20 words, in the language of the document; and "lines": the numbers of the 1 to {MAX_LINES_PER_REQUIREMENT} lines it comes from.
+For every requirement give "lines": the numbers of the 1 to {MAX_LINES_PER_REQUIREMENT} lines it comes from; and "text": an EMPTY string if those lines already state the requirement clearly (the usual case), otherwise one sentence of at most 15 words, in the language of the document.
 
 Give at most {MAX_REQUIREMENTS} requirements, the most important first. If the document has no requirements, give an empty list."""
 
@@ -125,9 +125,7 @@ def check_answer(
     problems: list[str] = []
     for position, item in enumerate(answer.requirements, start=1):
         numbers = [n for n in dict.fromkeys(item.lines) if 1 <= n <= len(lines)]
-        if not item.text.strip():
-            problems.append(f"requirement {position} has no text")
-        elif not numbers:
+        if not numbers:
             problems.append(f"requirement {position} points to no line of the document")
         elif len(valid) < MAX_REQUIREMENTS:
             quote = " ".join(lines[n - 1] for n in numbers[:MAX_LINES_PER_REQUIREMENT])
@@ -135,7 +133,9 @@ def check_answer(
                 quote = quote[: QUOTE_LIMIT - 1].rstrip() + "…"
             valid.append(
                 Requirement(
-                    id=f"r{len(valid) + 1}", text=item.text.strip(), quote=quote
+                    id=f"r{len(valid) + 1}",
+                    text=item.text.strip() or quote,
+                    quote=quote,
                 )
             )
     return valid, problems[:5]

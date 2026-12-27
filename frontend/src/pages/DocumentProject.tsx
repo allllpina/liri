@@ -137,9 +137,12 @@ export default function DocumentProject() {
               {analysis.requirements.map((item) => (
                 <li key={item.id} className="text-gray-800">
                   {item.text}
-                  <p className="text-xs text-gray-500 border-l-2 border-gray-200 pl-2 mt-1">
-                    {item.quote}
-                  </p>
+                  {item.text.trim().toLowerCase() !==
+                    item.quote.trim().toLowerCase() && (
+                    <p className="text-xs text-gray-500 border-l-2 border-gray-200 pl-2 mt-1">
+                      {item.quote}
+                    </p>
+                  )}
                 </li>
               ))}
             </ol>

@@ -56,7 +56,7 @@ def test_the_document_cannot_close_its_own_block():
 def test_quotes_come_from_the_document_and_wrong_lines_are_problems():
     lines = ["Login by email", "Cart", "Payment"]
     valid, problems = check_answer(
-        answer(("Auth ", [1, 1, 9]), ("Ghost", [0, 4]), ("  ", [2]), ("Pay", [3, 2])),
+        answer(("Auth ", [1, 1, 9]), ("Ghost", [0, 4]), ("Pay", [3, 2])),
         lines,
     )
 
@@ -64,10 +64,7 @@ def test_quotes_come_from_the_document_and_wrong_lines_are_problems():
         ("r1", "Auth", "Login by email"),
         ("r2", "Pay", "Payment Cart"),
     ]
-    assert problems == [
-        "requirement 2 points to no line of the document",
-        "requirement 3 has no text",
-    ]
+    assert problems == ["requirement 2 points to no line of the document"]
 
 
 def test_the_number_of_requirements_and_the_length_of_a_quote_are_limited():
@@ -221,3 +218,9 @@ def test_wrapped_markdown_lines_are_put_back_together():
 )
 def test_only_an_unfinished_sentence_is_joined(text, lines):
     assert split_lines(text) == lines
+
+
+def test_an_empty_text_means_the_quoted_line_is_the_requirement():
+    valid, problems = check_answer(answer(("  ", [1])), ["Users sign in."])
+    assert [(r.text, r.quote) for r in valid] == [("Users sign in.", "Users sign in.")]
+    assert problems == []
