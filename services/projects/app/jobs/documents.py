@@ -1,20 +1,26 @@
 """The "document_to_project" job: the worker's side.
 
-For now it only reads the uploaded file and reports what it found; the graph
-that turns the text into a project proposal comes next.
+Reads the uploaded file, validates its size, and extracts structured
+requirements via LLM.
 """
 
 import asyncio
+import logging
 from collections.abc import Callable
 from pathlib import PurePosixPath
 from typing import Protocol
 
+from app.ai.llm import LLMClient
+from app.ai.requirements import extract_requirements
 from app.core.documents import DocumentError
 from app.core.exceptions import JobError, StorageUnavailableError
 from app.core.tokens import estimate_tokens
 from app.db.models import JobDocument
 from app.jobs.extraction import read_text
+from app.jobs.llm_errors import llm_errors_as_job_errors
 from app.jobs.runner import ReportProgress, Work
+
+logger = logging.getLogger(__name__)
 
 PREVIEW_CHARS = 500
 
@@ -23,8 +29,13 @@ class FileSource(Protocol):
     def get(self, key: str) -> bytes: ...
 
 
-def document_work(create_storage: Callable[[], FileSource]) -> Work:
-    async def read_document(job: JobDocument, report_progress: ReportProgress) -> dict:
+def document_work(
+    create_storage: Callable[[], FileSource],
+    create_llm: Callable[[], LLMClient],
+) -> Work:
+    async def analyze_document(
+        job: JobDocument, report_progress: ReportProgress
+    ) -> dict:
         if not job.input or not job.file_key:
             raise ValueError(f"Job {job.id} has no input or file")  # our bug
 
@@ -34,7 +45,7 @@ def document_work(create_storage: Callable[[], FileSource]) -> Work:
             raise JobError(
                 "The uploaded file could not be read. Please upload it again."
             ) from exc
-        await report_progress(50)
+        await report_progress(10)
 
         limit = job.input["max_tokens"]
         # A token is at most about 3 characters, so a text cut here is still
@@ -53,10 +64,31 @@ def document_work(create_storage: Callable[[], FileSource]) -> Work:
                 f"The document is too long for the AI: at least {tokens} tokens, "
                 f"and the limit is {limit}. Shorten it or upload a part of it."
             )
+
+        await report_progress(20)
+        async with llm_errors_as_job_errors(report_progress):
+            run = await extract_requirements(
+                text, create_llm(), report_progress=report_progress
+            )
+
+        await report_progress.add_tokens(run.input_tokens, run.output_tokens)
+        logger.info(
+            "Job %s: %d attempt(s), %d input and %d output tokens",
+            job.id,
+            run.attempts,
+            run.input_tokens,
+            run.output_tokens,
+        )
+
+        if not run.requirements:
+            raise JobError("No project requirements were found in this document.")
+
         return {
+            "kind": "document_analysis",
             "characters": len(text),
             "estimated_tokens": tokens,
             "preview": text[:PREVIEW_CHARS],
+            "requirements": [item.model_dump() for item in run.requirements],
         }
 
-    return read_document
+    return analyze_document

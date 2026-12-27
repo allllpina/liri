@@ -18,6 +18,7 @@ from moto import mock_aws
 
 from app.ai.llm import LLMRateLimitError
 from app.ai.prioritization import PrioritizationAnswer, PriorityItem
+from app.ai.requirements import RequirementItem, RequirementsAnswer
 from app.api.deps import get_file_store
 from app.jobs import hello as hello_module
 from app.jobs import tasks as tasks_module
@@ -231,6 +232,8 @@ def test_an_uploaded_document_reaches_the_worker_and_is_read(
         monkeypatch.setattr(
             tasks_module.ObjectStorage, "from_settings", lambda settings: storage
         )
+        item = RequirementItem(text="Мати ціль", lines=[1])
+        worker_uses(monkeypatch, FakeLLM([RequirementsAnswer(requirements=[item])]))
         try:
             with user_socket(client) as ws:
                 response = client.post(
@@ -245,3 +248,5 @@ def test_an_uploaded_document_reaches_the_worker_and_is_read(
     assert messages[-1]["status"] == "succeeded"
     job = client.get(f"/jobs/{response.json()['job_id']}", headers=alice).json()
     assert job["result"]["preview"] == "# Ціль"
+    assert job["result"]["requirements"][0]["quote"] == "# Ціль"
+    assert job["tokens"] == {"input": 10, "output": 5}

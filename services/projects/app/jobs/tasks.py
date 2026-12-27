@@ -80,7 +80,9 @@ def prioritize_task(job_id: str) -> None:
 
 @celery_app.task(name=TASK_NAMES["document_to_project"])
 def document_to_project_task(job_id: str) -> None:
-    work = document_work(lambda: ObjectStorage.from_settings(settings))
+    work = document_work(
+        lambda: ObjectStorage.from_settings(settings), lambda: create_llm(settings)
+    )
     asyncio.run(_execute(job_id, work))
 
 

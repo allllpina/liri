@@ -39,7 +39,7 @@ PROJECT_JOBS: set[JobType] = {"prioritize"}
 # Types that need an uploaded file: they are started by POST /documents only.
 FILE_JOBS: set[JobType] = {"document_to_project"}
 
-# Types that are limited below, because each one costs model calls
+# Types that call a language model: these are the ones limited below.
 # (document_to_project: from the step that adds its graph).
 AI_JOBS: set[JobType] = {"prioritize", "document_to_project"}
 
