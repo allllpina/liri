@@ -20,7 +20,7 @@ from app.ai.llm import LLMClient, LLMOutputError
 from app.schemas.proposals import Requirement
 
 MAX_ATTEMPTS = 2  # each one costs most of a minute's token allowance
-MAX_REQUIREMENTS = 30
+MAX_REQUIREMENTS = 60
 MAX_LINES_PER_REQUIREMENT = 3
 LINE_LIMIT = 300
 QUOTE_LIMIT = 300
@@ -141,7 +141,7 @@ def _build_graph(
                 "answer": None,
                 "problems": [
                     "Your previous answer was not complete JSON of the requested "
-                    "shape. Be shorter."
+                    "shape. Be shorter: merge similar requirements."
                 ],
                 "input_tokens": state["input_tokens"] + exc.input_tokens,
                 "output_tokens": state["output_tokens"] + exc.output_tokens,

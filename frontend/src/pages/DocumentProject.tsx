@@ -7,6 +7,8 @@ import type { DocumentAnalysis } from "../types";
 
 // The server enforces the same limit; this only saves a pointless upload.
 const MAX_BYTES = 5 * 1024 * 1024;
+// The most the AI is asked for (see app/ai/requirements.py).
+const MAX_REQUIREMENTS = 60;
 
 export default function DocumentProject() {
   const notify = useNotify();
@@ -125,6 +127,12 @@ export default function DocumentProject() {
             <h3 className="font-bold text-gray-800 mb-3">
               Requirements ({analysis.requirements.length})
             </h3>
+            {analysis.requirements.length >= MAX_REQUIREMENTS && (
+              <p className="text-sm text-amber-700 mb-3">
+                The list is full: the document may have more requirements than
+                are shown.
+              </p>
+            )}
             <ol className="list-decimal pl-5 space-y-3">
               {analysis.requirements.map((item) => (
                 <li key={item.id} className="text-gray-800">
