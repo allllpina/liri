@@ -24,12 +24,16 @@ from app.schemas.proposals import (
 )
 
 MAX_ATTEMPTS = 2
-MAX_TASKS = 40
+MAX_TASKS = 60
 MIN_COVERAGE = 0.8  # below this the model is asked once more
 NAME_LIMIT = 100
 DESCRIPTION_LIMIT = 300
 TAG_LIMIT = 30
 MAX_TAGS = 3
+
+# A task that claims more is a heading, not a piece of work, and would let a
+# plan look complete while saying nothing about most of the requirements.
+MAX_REQUIREMENTS_PER_TASK = 5
 
 SYSTEM_PROMPT = f"""\
 You plan a project from its requirements.
@@ -38,7 +42,7 @@ The user message lists the requirements between <requirements> tags, one "id: te
 
 Build pages (large areas of the product), boards on each page (features) and tasks on each board (pieces of work one person can finish). Name the project and describe it in one sentence.
 
-Every requirement must be covered by some task: list the ids in the task's "requirements". One task may cover several related requirements; group them rather than writing a task for each. At most {MAX_TASKS} tasks in total.
+Every requirement must be covered by some task: list the ids in the task's "requirements". A task covers 1 to {MAX_REQUIREMENTS_PER_TASK} closely related requirements that its name and description really describe; different actions are different tasks. At most {MAX_TASKS} tasks in total.
 
 Task names are short. A description has at most 15 words. Give 1 to {MAX_TAGS} short tags per task. Write in the language of the requirements."""
 
@@ -93,6 +97,7 @@ def _clip(text: str, limit: int) -> str:
 class CheckedPlan:
     plan: ProjectPlan
     uncovered: list[str]  # requirement ids no task covers
+    overloaded: list[str]  # names of tasks that claimed too many of them
 
 
 def check_plan(answer: PlanAnswer, requirements: list[Requirement]) -> CheckedPlan:
@@ -101,6 +106,7 @@ def check_plan(answer: PlanAnswer, requirements: list[Requirement]) -> CheckedPl
     known = {item.id for item in requirements}
     covered: set[str] = set()
     room = MAX_TASKS
+    overloaded = []
     pages = []
     for page in answer.pages:
         boards = []
@@ -112,6 +118,9 @@ def check_plan(answer: PlanAnswer, requirements: list[Requirement]) -> CheckedPl
                     continue
                 room -= 1
                 ids = [i for i in dict.fromkeys(task.requirements) if i in known]
+                if len(ids) > MAX_REQUIREMENTS_PER_TASK:
+                    overloaded.append(name)
+                    ids = ids[:MAX_REQUIREMENTS_PER_TASK]
                 covered.update(ids)
                 tags = dict.fromkeys(_clip(tag, TAG_LIMIT) for tag in task.tags)
                 tasks.append(
@@ -139,9 +148,9 @@ def check_plan(answer: PlanAnswer, requirements: list[Requirement]) -> CheckedPl
         description=_clip(answer.project_description, DESCRIPTION_LIMIT),
         pages=pages,
     )
-    return CheckedPlan(
-        plan, [item.id for item in requirements if item.id not in covered]
-    )
+
+    uncovered = [item.id for item in requirements if item.id not in covered]
+    return CheckedPlan(plan, uncovered, overloaded)
 
 
 @dataclass(frozen=True)
@@ -151,6 +160,7 @@ class PlanRun:
     input_tokens: int
     output_tokens: int
     attempts: int
+    retried_because: list[str]  # for the log
 
 
 class _State(TypedDict):
@@ -160,6 +170,7 @@ class _State(TypedDict):
     best: CheckedPlan | None
     input_tokens: int
     output_tokens: int
+    retried_because: list[str]
 
 
 def _build_graph(
@@ -196,8 +207,13 @@ def _build_graph(
 
     async def check(state: _State) -> dict:
         await advance(90)
-        if state["answer"] is None:
-            return {}
+        retry_allowed = state["attempt"] < MAX_ATTEMPTS
+        history = state["retried_because"]
+        if state["answer"] is None:  # plan already described the problem
+            return {
+                "retried_because": history
+                + (state["problems"] if retry_allowed else [])
+            }
         checked = check_plan(state["answer"], requirements)
         problems = []
         if not checked.plan.pages:
@@ -206,11 +222,20 @@ def _build_graph(
             missing = ", ".join(checked.uncovered[:20])
             problems.append(f"no task covers these requirements: {missing}")
         best = state["best"]
+
+        if checked.overloaded:
+            names = "; ".join(checked.overloaded[:5])
+            problems.append(f"split these tasks, they claim too much: {names}")
+
         if checked.plan.pages and (
             best is None or len(checked.uncovered) < len(best.uncovered)
         ):
             best = checked
-        return {"problems": problems, "best": best}
+        return {
+            "problems": problems,
+            "best": best,
+            "retried_because": history + (problems if retry_allowed else []),
+        }
 
     def after_check(state: _State) -> str:
         retry = state["problems"] and state["attempt"] < MAX_ATTEMPTS
@@ -248,6 +273,7 @@ async def plan_project(
             "best": None,
             "input_tokens": 0,
             "output_tokens": 0,
+            "retried_because": [],
         }
     )
     best = state["best"]
@@ -263,4 +289,5 @@ async def plan_project(
         state["input_tokens"],
         state["output_tokens"],
         state["attempt"],
+        state["retried_because"],
     )

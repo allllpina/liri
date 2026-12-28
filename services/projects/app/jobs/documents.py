@@ -98,9 +98,13 @@ def document_work(
             )
         await report_progress.add_tokens(planned.input_tokens, planned.output_tokens)
         logger.info(
-            "Job %s, plan: %d attempt(s), %d input and %d output tokens",
+            "Job %s, plan: %d of %d requirements covered, %d attempt(s), "
+            "retried because %s, %d input and %d output tokens",
             job.id,
+            len(run.requirements) - len(planned.uncovered),
+            len(run.requirements),
             planned.attempts,
+            planned.retried_because,
             planned.input_tokens,
             planned.output_tokens,
         )

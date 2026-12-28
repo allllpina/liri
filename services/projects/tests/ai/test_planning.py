@@ -138,3 +138,30 @@ def test_no_usable_task_at_all_is_an_error_that_keeps_the_tokens():
 def test_a_task_keeps_at_most_three_tags():
     checked = check_plan(plan(task("A", "r1", tags=list("abcde"))), requirements(1))
     assert checked.plan.pages[0].boards[0].tasks[0].tags == ["a", "b", "c"]
+
+
+def test_a_task_that_claims_too_much_is_trimmed_and_asked_again():
+    ids = [f"r{n}" for n in range(1, 8)]
+    greedy = plan(task("Everything", *ids))
+    llm = FakeLLM([greedy, plan(task("A", *ids[:4]), task("B", *ids[4:]))])
+
+    result = run(llm, count=7)
+
+    assert check_plan(greedy, requirements(7)).uncovered == ["r6", "r7"]
+    assert "split these tasks, they claim too much: Everything" in llm.calls[1]["user"]
+    assert result.uncovered == [] and result.attempts == 2
+    assert result.retried_because == [
+        "no task covers these requirements: r6, r7",
+        "split these tasks, they claim too much: Everything",
+    ]
+
+
+def test_the_reason_of_a_retry_after_an_unusable_answer_is_kept():
+    llm = FakeLLM([LLMOutputError("bad", 1, 1), plan(task("A", "r1"))])
+    result = run(llm, count=1)
+    assert len(result.retried_because) == 1
+    assert "not complete JSON" in result.retried_because[0]
+
+
+def test_nothing_is_listed_as_retried_without_a_retry():
+    assert run(FakeLLM([plan(task("A", "r1"))]), count=1).retried_because == []
