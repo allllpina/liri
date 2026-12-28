@@ -190,7 +190,7 @@ def _build_graph(
         }
 
     async def check(state: _State) -> dict:
-        await advance(80)
+        await advance(50)
         if state["answer"] is None:  # extract already described the problem
             return {}
         valid, problems = check_answer(state["answer"], lines)

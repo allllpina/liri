@@ -17,6 +17,7 @@ from celery.contrib.testing.worker import start_worker
 from moto import mock_aws
 
 from app.ai.llm import LLMRateLimitError
+from app.ai.planning import BoardAnswer, PageAnswer, PlanAnswer, TaskAnswer
 from app.ai.prioritization import PrioritizationAnswer, PriorityItem
 from app.ai.requirements import RequirementItem, RequirementsAnswer
 from app.api.deps import get_file_store
@@ -233,7 +234,17 @@ def test_an_uploaded_document_reaches_the_worker_and_is_read(
             tasks_module.ObjectStorage, "from_settings", lambda settings: storage
         )
         item = RequirementItem(text="Мати ціль", lines=[1])
-        worker_uses(monkeypatch, FakeLLM([RequirementsAnswer(requirements=[item])]))
+        task = TaskAnswer(name="Ціль", description="", tags=[], requirements=["r1"])
+        board = BoardAnswer(name="Дошка", tasks=[task])
+        plan = PlanAnswer(
+            project_name="Проєкт",
+            project_description="",
+            pages=[PageAnswer(name="Сторінка", boards=[board])],
+        )
+        llm = FakeLLM([RequirementsAnswer(requirements=[item]), plan])
+        monkeypatch.setattr(
+            tasks_module, "create_document_llms", lambda settings: (llm, llm)
+        )
         try:
             with user_socket(client) as ws:
                 response = client.post(
@@ -249,4 +260,6 @@ def test_an_uploaded_document_reaches_the_worker_and_is_read(
     job = client.get(f"/jobs/{response.json()['job_id']}", headers=alice).json()
     assert job["result"]["preview"] == "# Ціль"
     assert job["result"]["requirements"][0]["quote"] == "# Ціль"
-    assert job["tokens"] == {"input": 10, "output": 5}
+    assert job["tokens"] == {"input": 20, "output": 10}
+    assert job["result"]["plan"]["pages"][0]["boards"][0]["name"] == "Дошка"
+    assert job["result"]["uncovered_requirement_ids"] == []

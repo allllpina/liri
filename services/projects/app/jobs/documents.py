@@ -11,6 +11,7 @@ from pathlib import PurePosixPath
 from typing import Protocol
 
 from app.ai.llm import LLMClient
+from app.ai.planning import plan_project
 from app.ai.requirements import extract_requirements
 from app.core.documents import DocumentError
 from app.core.exceptions import JobError, StorageUnavailableError
@@ -35,7 +36,7 @@ class FileSource(Protocol):
 
 def document_work(
     create_storage: Callable[[], FileSource],
-    create_llm: Callable[[], LLMClient],
+    create_llms: Callable[[], tuple[LLMClient, LLMClient]],
 ) -> Work:
     async def analyze_document(
         job: JobDocument, report_progress: ReportProgress
@@ -75,28 +76,42 @@ def document_work(
 
         await report_progress(20)
         async with llm_errors_as_job_errors(report_progress):
+            extract_llm, plan_llm = create_llms()
             run = await extract_requirements(
-                text, create_llm(), report_progress=report_progress
+                text, extract_llm, report_progress=report_progress
             )
-
         await report_progress.add_tokens(run.input_tokens, run.output_tokens)
         logger.info(
-            "Job %s: %d attempt(s), %d input and %d output tokens",
+            "Job %s, requirements: %d found, %d attempt(s), %d input and %d output tokens",
             job.id,
+            len(run.requirements),
             run.attempts,
             run.input_tokens,
             run.output_tokens,
         )
-
         if not run.requirements:
             raise JobError("No project requirements were found in this document.")
 
+        async with llm_errors_as_job_errors(report_progress):
+            planned = await plan_project(
+                run.requirements, plan_llm, report_progress=report_progress
+            )
+        await report_progress.add_tokens(planned.input_tokens, planned.output_tokens)
+        logger.info(
+            "Job %s, plan: %d attempt(s), %d input and %d output tokens",
+            job.id,
+            planned.attempts,
+            planned.input_tokens,
+            planned.output_tokens,
+        )
         return {
-            "kind": "document_analysis",
+            "kind": "project_proposal",
             "characters": len(text),
             "estimated_tokens": tokens,
             "preview": text[:PREVIEW_CHARS],
             "requirements": [item.model_dump() for item in run.requirements],
+            "plan": planned.plan.model_dump(),
+            "uncovered_requirement_ids": planned.uncovered,
         }
 
     return analyze_document

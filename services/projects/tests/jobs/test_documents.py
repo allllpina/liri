@@ -3,12 +3,20 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.ai.llm import LLMRateLimitError
+from app.ai.llm import LLMOutputError, LLMRateLimitError
+from app.ai.planning import (
+    BoardAnswer,
+    PageAnswer,
+    PlanAnswer,
+    TaskAnswer,
+    check_plan,
+)
 from app.ai.requirements import LINE_LIMIT, RequirementItem, RequirementsAnswer
 from app.core.exceptions import JobError, StorageUnavailableError
 from app.core.tokens import estimate_tokens
 from app.db.models import JobDocument
 from app.jobs.documents import PREVIEW_CHARS, document_work
+from app.schemas.proposals import Requirement
 from tests.fakes import FakeLLM
 
 
@@ -42,6 +50,16 @@ def found(*lines: int) -> RequirementsAnswer:
     )
 
 
+def planned() -> PlanAnswer:
+    task = TaskAnswer(name="Do it", description="d", tags=[], requirements=["r1"])
+    board = BoardAnswer(name="Board", tasks=[task])
+    return PlanAnswer(
+        project_name="P",
+        project_description="",
+        pages=[PageAnswer(name="Page", boards=[board])],
+    )
+
+
 def job(max_tokens: int = 3500) -> JobDocument:
     now = datetime.now(UTC)
     return JobDocument(
@@ -61,8 +79,8 @@ def run(
     progress: Progress | None = None,
     llm: FakeLLM | None = None,
 ):
-    llm = llm or FakeLLM([found(1)])
-    work = document_work(lambda: source, lambda: llm)
+    llm = llm or FakeLLM([found(1), planned()])
+    work = document_work(lambda: source, lambda: (llm, llm))
     return asyncio.run(work(job(max_tokens), progress or Progress()))
 
 
@@ -73,14 +91,18 @@ def test_the_result_describes_the_text_of_the_stored_file():
     result = run(source, progress=progress)
 
     assert result == {
-        "kind": "document_analysis",
+        "kind": "project_proposal",
+        "plan": check_plan(
+            planned(), [Requirement(id="r1", text="", quote="")]
+        ).plan.model_dump(),
+        "uncovered_requirement_ids": [],
         "characters": len(text),
         "estimated_tokens": estimate_tokens(text),
         "preview": "а" * PREVIEW_CHARS,
         "requirements": [{"id": "r1", "text": "Need", "quote": "а" * LINE_LIMIT}],
     }
-    assert progress.values == [10, 20, 30, 80]
-    assert progress.tokens == [(10, 5)]
+    assert progress.values == [10, 20, 30, 50, 60, 90]
+    assert progress.tokens == [(10, 5), (10, 5)]
 
 
 def test_a_document_exactly_at_the_budget_is_accepted_and_one_over_is_not():
@@ -130,3 +152,11 @@ def test_an_english_specification_of_eleven_thousand_characters_fits():
     # The size of a real document that the first, rougher estimate refused.
     text = b"The system shall work. " * 488  # 11,224 characters
     assert run(FakeSource(text))["characters"] > 11_000
+
+
+def test_a_failed_plan_keeps_the_tokens_of_both_stages():
+    progress = Progress()
+    llm = FakeLLM([found(1), LLMOutputError("bad", 7, 3), LLMOutputError("bad", 7, 3)])
+    with pytest.raises(JobError, match="usable answer"):
+        run(FakeSource(b"text"), progress=progress, llm=llm)
+    assert progress.tokens == [(10, 5), (14, 6)]

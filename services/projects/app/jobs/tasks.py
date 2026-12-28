@@ -8,7 +8,7 @@ from functools import partial
 
 from redis.asyncio import Redis
 
-from app.ai.factory import create_llm
+from app.ai.factory import create_document_llms, create_llm
 from app.db.client import create_mongo_client
 from app.jobs.celery_app import celery_app, settings
 from app.jobs.documents import document_work
@@ -81,7 +81,8 @@ def prioritize_task(job_id: str) -> None:
 @celery_app.task(name=TASK_NAMES["document_to_project"])
 def document_to_project_task(job_id: str) -> None:
     work = document_work(
-        lambda: ObjectStorage.from_settings(settings), lambda: create_llm(settings)
+        lambda: ObjectStorage.from_settings(settings),
+        lambda: create_document_llms(settings),
     )
     asyncio.run(_execute(job_id, work))
 

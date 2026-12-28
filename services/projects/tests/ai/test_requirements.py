@@ -81,7 +81,7 @@ def test_one_good_answer_takes_one_call():
     run = extract("Cart", llm, progress)
 
     assert (run.attempts, run.input_tokens, run.output_tokens) == (1, 10, 5)
-    assert progress == [30, 80]
+    assert progress == [30, 50]
 
 
 def test_a_bad_item_is_asked_again_and_the_better_answer_wins():
