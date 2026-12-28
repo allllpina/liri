@@ -9,7 +9,7 @@ import PlanTree from "../components/ai/PlanTree";
 // The server enforces the same limit; this only saves a pointless upload.
 const MAX_BYTES = 5 * 1024 * 1024;
 // The most the AI is asked for (see app/ai/requirements.py).
-const MAX_REQUIREMENTS = 60;
+const MAX_REQUIREMENTS = 100;
 
 export default function DocumentProject() {
   const notify = useNotify();

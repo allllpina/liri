@@ -20,7 +20,7 @@ from app.ai.llm import LLMClient, LLMOutputError
 from app.schemas.proposals import Requirement
 
 MAX_ATTEMPTS = 2  # each one costs most of a minute's token allowance
-MAX_REQUIREMENTS = 60
+MAX_REQUIREMENTS = 100
 MAX_LINES_PER_REQUIREMENT = 3
 LINE_LIMIT = 300
 QUOTE_LIMIT = 300
