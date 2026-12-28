@@ -29,8 +29,8 @@ from app.schemas.proposals import (
 
 MAX_ATTEMPTS = 2  # for the outline, and for each batch of boards
 MAX_PAGES = 7
-MIN_BOARDS_PER_PAGE = 1.5
-MAX_PER_BOARD = 20  # requirements; more means the board is not one feature
+MIN_BOARDS_PER_PAGE = 2
+MAX_PER_BOARD = 12  # requirements; more means the board is not one feature
 MIN_ASSIGNED = 0.9
 BATCH_SIZE = 25  # requirements per call of the second stage
 MAX_REQUIREMENTS_PER_TASK = 5

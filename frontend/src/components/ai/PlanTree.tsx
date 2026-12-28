@@ -86,7 +86,7 @@ export default function PlanTree({
               Boards: {page.boards.length}
             </span>
           </summary>
-          <div className="grid gap-3 p-3 md:grid-cols-2 items-start">
+          <div className="grid gap-3 p-3 grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] items-start">
             {page.boards.map((board, boardIndex) => (
               <section
                 key={boardIndex}

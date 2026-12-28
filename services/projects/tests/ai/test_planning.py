@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+from app.ai import planning
 from app.ai.llm import LLMOutputError
 from app.ai.planning import (
     BATCH_SIZE,
@@ -139,7 +140,8 @@ def test_a_task_claims_only_its_own_board_and_is_not_repeated():
     assert result["b1"][0].tags == ["x", "y", "z"]
 
 
-def test_outline_then_tasks_batch_by_batch():
+def test_outline_then_tasks_batch_by_batch(monkeypatch):
+    monkeypatch.setattr(planning, "MAX_PER_BOARD", 20)  # two boards of 15
     llm = FakeLLM(
         [
             outline([ids(1, 15), ids(16, 30)]),
@@ -208,7 +210,8 @@ def test_a_bad_outline_is_asked_again():
     assert result.calls == 3 and "not complete JSON" in result.retried_because[0]
 
 
-def test_one_failed_batch_leaves_the_rest_of_the_plan():
+def test_one_failed_batch_leaves_the_rest_of_the_plan(monkeypatch):
+    monkeypatch.setattr(planning, "MAX_PER_BOARD", 20)  # two boards of 15
     llm = FakeLLM(
         [
             outline([ids(1, 15), ids(16, 30)]),
