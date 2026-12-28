@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from app.ai.factory import PLAN_MAX_OUTPUT_TOKENS, create_document_llms
+from app.ai.factory import create_document_llm
 from app.ai.llm import LLMOutputError
 from app.ai.pacing import PacedLLM, TokenPacer
 from tests.ai.helpers import Answer, make_settings
@@ -98,9 +98,9 @@ def test_tokens_of_an_unusable_answer_count_too():
     assert clock.sleeps == [10.0]
 
 
-def test_the_two_models_of_a_document_share_the_allowance_and_differ_in_room():
-    extract, plan = create_document_llms(make_settings(llm_tokens_per_minute=1234))
+def test_the_model_of_a_document_is_paced_by_the_settings():
+    llm = create_document_llm(
+        make_settings(llm_tokens_per_minute=1234, llm_max_output_tokens=999)
+    )
 
-    assert extract._pacer is plan._pacer
-    assert extract.inner.inner._model.max_tokens == 2048
-    assert plan.inner.inner._model.max_tokens == PLAN_MAX_OUTPUT_TOKENS
+    assert llm._pacer._per_minute == 1234 and llm._max_output_tokens == 999

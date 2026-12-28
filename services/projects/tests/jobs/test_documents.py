@@ -5,18 +5,18 @@ import pytest
 
 from app.ai.llm import LLMOutputError, LLMRateLimitError
 from app.ai.planning import (
-    BoardAnswer,
-    PageAnswer,
-    PlanAnswer,
+    BoardOutline,
+    BoardTasks,
+    OutlineAnswer,
+    PageOutline,
     TaskAnswer,
-    check_plan,
+    TasksAnswer,
 )
 from app.ai.requirements import LINE_LIMIT, RequirementItem, RequirementsAnswer
 from app.core.exceptions import JobError, StorageUnavailableError
 from app.core.tokens import estimate_tokens
 from app.db.models import JobDocument
 from app.jobs.documents import PREVIEW_CHARS, document_work
-from app.schemas.proposals import Requirement
 from tests.fakes import FakeLLM
 
 
@@ -50,14 +50,18 @@ def found(*lines: int) -> RequirementsAnswer:
     )
 
 
-def planned() -> PlanAnswer:
-    task = TaskAnswer(name="Do it", description="d", tags=[], requirements=["r1"])
-    board = BoardAnswer(name="Board", tasks=[task])
-    return PlanAnswer(
+def outline() -> OutlineAnswer:
+    board = BoardOutline(name="Board", requirements=["r1"])
+    return OutlineAnswer(
         project_name="P",
         project_description="",
-        pages=[PageAnswer(name="Page", boards=[board])],
+        pages=[PageOutline(name="Page", boards=[board])],
     )
+
+
+def tasks() -> TasksAnswer:
+    task = TaskAnswer(name="Do it", description="d", tags=[], requirements=["r1"])
+    return TasksAnswer(boards=[BoardTasks(board="b1", tasks=[task])])
 
 
 def job(max_tokens: int = 3500) -> JobDocument:
@@ -79,8 +83,8 @@ def run(
     progress: Progress | None = None,
     llm: FakeLLM | None = None,
 ):
-    llm = llm or FakeLLM([found(1), planned()])
-    work = document_work(lambda: source, lambda: (llm, llm))
+    llm = llm or FakeLLM([found(1), outline(), tasks()])
+    work = document_work(lambda: source, lambda: llm)
     return asyncio.run(work(job(max_tokens), progress or Progress()))
 
 
@@ -92,17 +96,36 @@ def test_the_result_describes_the_text_of_the_stored_file():
 
     assert result == {
         "kind": "project_proposal",
-        "plan": check_plan(
-            planned(), [Requirement(id="r1", text="", quote="")]
-        ).plan.model_dump(),
+        "plan": {
+            "name": "P",
+            "description": "",
+            "pages": [
+                {
+                    "name": "Page",
+                    "boards": [
+                        {
+                            "name": "Board",
+                            "tasks": [
+                                {
+                                    "name": "Do it",
+                                    "description": "d",
+                                    "tags": [],
+                                    "requirement_ids": ["r1"],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+        },
         "uncovered_requirement_ids": [],
         "characters": len(text),
         "estimated_tokens": estimate_tokens(text),
         "preview": "а" * PREVIEW_CHARS,
         "requirements": [{"id": "r1", "text": "Need", "quote": "а" * LINE_LIMIT}],
     }
-    assert progress.values == [10, 20, 30, 50, 60, 90]
-    assert progress.tokens == [(10, 5), (10, 5)]
+    assert progress.values == [10, 20, 30, 50, 55, 60]
+    assert progress.tokens == [(10, 5), (20, 10)]
 
 
 def test_a_document_exactly_at_the_budget_is_accepted_and_one_over_is_not():

@@ -36,7 +36,7 @@ class FileSource(Protocol):
 
 def document_work(
     create_storage: Callable[[], FileSource],
-    create_llms: Callable[[], tuple[LLMClient, LLMClient]],
+    create_llm: Callable[[], LLMClient],
 ) -> Work:
     async def analyze_document(
         job: JobDocument, report_progress: ReportProgress
@@ -76,10 +76,8 @@ def document_work(
 
         await report_progress(20)
         async with llm_errors_as_job_errors(report_progress):
-            extract_llm, plan_llm = create_llms()
-            run = await extract_requirements(
-                text, extract_llm, report_progress=report_progress
-            )
+            llm = create_llm()  # one for the job: its calls share a pacer
+            run = await extract_requirements(text, llm, report_progress=report_progress)
         await report_progress.add_tokens(run.input_tokens, run.output_tokens)
         logger.info(
             "Job %s, requirements: %d found, %d attempt(s), %d input and %d output tokens",
@@ -94,16 +92,16 @@ def document_work(
 
         async with llm_errors_as_job_errors(report_progress):
             planned = await plan_project(
-                run.requirements, plan_llm, report_progress=report_progress
+                run.requirements, llm, report_progress=report_progress
             )
         await report_progress.add_tokens(planned.input_tokens, planned.output_tokens)
         logger.info(
-            "Job %s, plan: %d of %d requirements covered, %d attempt(s), "
+            "Job %s, plan: %d of %d requirements covered, %d call(s), "
             "retried because %s, %d input and %d output tokens",
             job.id,
             len(run.requirements) - len(planned.uncovered),
             len(run.requirements),
-            planned.attempts,
+            planned.calls,
             planned.retried_because,
             planned.input_tokens,
             planned.output_tokens,

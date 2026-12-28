@@ -1,14 +1,14 @@
 """Celery tasks. Each one is a thin wrapper that runs async code to the end."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from functools import partial
 
 from redis.asyncio import Redis
 
-from app.ai.factory import create_document_llms, create_llm
+from app.ai.factory import create_document_llm, create_llm
 from app.db.client import create_mongo_client
 from app.jobs.celery_app import celery_app, settings
 from app.jobs.documents import document_work
@@ -27,7 +27,7 @@ REAP_MARGIN_SECONDS = 120
 
 
 @asynccontextmanager
-async def _resources() -> AsyncIterator[tuple[JobRepository, Publish]]:
+async def _resources() -> AsyncGenerator[tuple[JobRepository, Publish]]:
     # Celery tasks are synchronous, our repositories are async. Each task runs in
     # its own event loop (asyncio.run), and Mongo and Redis clients are bound to
     # the loop they were created in, so they are created here, per task, and
@@ -82,7 +82,7 @@ def prioritize_task(job_id: str) -> None:
 def document_to_project_task(job_id: str) -> None:
     work = document_work(
         lambda: ObjectStorage.from_settings(settings),
-        lambda: create_document_llms(settings),
+        lambda: create_document_llm(settings),
     )
     asyncio.run(_execute(job_id, work))
 
