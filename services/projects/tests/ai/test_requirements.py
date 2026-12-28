@@ -224,3 +224,23 @@ def test_an_empty_text_means_the_quoted_line_is_the_requirement():
     valid, problems = check_answer(answer(("  ", [1])), ["Users sign in."])
     assert [(r.text, r.quote) for r in valid] == [("Users sign in.", "Users sign in.")]
     assert problems == []
+
+
+def test_a_heading_is_not_a_requirement_and_not_part_of_a_quote():
+    lines = ["### Equipment", "Users add equipment."]
+    valid, problems = check_answer(answer(("", [1]), ("", [1, 2])), lines)
+    assert [r.quote for r in valid] == ["Users add equipment."]
+    assert problems == []
+
+
+@pytest.mark.parametrize(
+    ("lines", "quotes"),
+    [
+        (["## Goals", "### Login", "text"], []),
+        # headings used as the list of wishes themselves stay
+        (["# Login", "# Search"], ["# Login", "# Search"]),
+    ],
+)
+def test_only_a_heading_with_something_under_it_is_a_title(lines, quotes):
+    valid, _ = check_answer(answer(("", [1]), ("", [2])), lines)
+    assert [r.quote for r in valid if r.quote.startswith("#")] == quotes

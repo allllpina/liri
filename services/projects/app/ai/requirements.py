@@ -117,6 +117,19 @@ def build_user_message(lines: list[str], problems: list[str]) -> str:
     return message
 
 
+def _is_section_title(lines: list[str], index: int) -> bool:
+    """A Markdown heading with something under it: text or a deeper heading."""
+
+    def level(line: str) -> int:
+        return len(line) - len(line.lstrip("#"))
+
+    own = level(lines[index])
+    if not own or index + 1 == len(lines):
+        return False
+    below = level(lines[index + 1])
+    return below == 0 or below > own
+
+
 def check_answer(
     answer: RequirementsAnswer, lines: list[str]
 ) -> tuple[list[Requirement], list[str]]:
@@ -125,6 +138,11 @@ def check_answer(
     problems: list[str] = []
     for position, item in enumerate(answer.requirements, start=1):
         numbers = [n for n in dict.fromkeys(item.lines) if 1 <= n <= len(lines)]
+        # A section's title asks for nothing by itself.
+        body = [n for n in numbers if not _is_section_title(lines, n - 1)]
+        if numbers and not body:
+            continue
+        numbers = body
         if not numbers:
             problems.append(f"requirement {position} points to no line of the document")
         elif len(valid) < MAX_REQUIREMENTS:
