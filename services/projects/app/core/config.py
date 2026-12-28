@@ -93,6 +93,9 @@ class WorkerSettings(_MongoSettings, S3Settings):
     llm_max_attempts: int = 3
     llm_max_wait_seconds: float = 60
 
+    # The provider's limit (Groq free: 8000 for gpt-oss-20b); 0 = do not pace.
+    llm_tokens_per_minute: int = 8000
+
     # Reasoning models spend part of this budget on thinking, so keep it generous.
     llm_max_output_tokens: int = 2048
 

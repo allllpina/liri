@@ -1,6 +1,7 @@
 """Picks the model provider from the settings (LLM_PROVIDER=groq|google)."""
 
 from app.ai.llm import LLMClient, LLMConfigError
+from app.ai.pacing import PacedLLM, TokenPacer
 from app.ai.retry import RetryingLLM
 from app.core.config import WorkerSettings
 
@@ -21,6 +22,24 @@ def create_llm(settings: WorkerSettings) -> LLMClient:
         create_provider_llm(settings),
         max_attempts=settings.llm_max_attempts,
         max_wait=settings.llm_max_wait_seconds,
+    )
+
+
+# before create_provider_llm
+# A plan is a much longer answer than a list of requirements, and its request is
+# small, so it gets more room.
+PLAN_MAX_OUTPUT_TOKENS = 4096
+
+
+def create_document_llms(settings: WorkerSettings) -> tuple[LLMClient, LLMClient]:
+    """The models of one "document -> project" job: for the requirements and for
+    the plan. Both pace themselves against the same per-minute allowance."""
+    pacer = TokenPacer(settings.llm_tokens_per_minute)
+    room = max(settings.llm_max_output_tokens, PLAN_MAX_OUTPUT_TOKENS)
+    planning = settings.model_copy(update={"llm_max_output_tokens": room})
+    return (
+        PacedLLM(create_llm(settings), pacer, settings.llm_max_output_tokens),
+        PacedLLM(create_llm(planning), pacer, room),
     )
 
 
