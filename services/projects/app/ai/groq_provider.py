@@ -6,7 +6,7 @@ import groq
 from langchain_groq import ChatGroq
 
 from app.ai.langchain_client import LangChainLLM, parse_retry_after
-from app.ai.llm import LLMError, LLMRateLimitError, LLMTransientError
+from app.ai.llm import LLMError, LLMOutputError, LLMRateLimitError, LLMTransientError
 from app.core.config import WorkerSettings
 
 
@@ -18,6 +18,10 @@ def translate_groq_error(exc: Exception) -> LLMError | None:
         )
     if isinstance(exc, groq.APIConnectionError):  # includes timeouts
         return LLMTransientError("Could not reach Groq")
+    if isinstance(exc, groq.BadRequestError) and "json_validate_failed" in str(exc):
+        # The request was fine, the answer was not: typically cut off by the
+        # output limit (reasoning counts towards it). Worth asking again.
+        return LLMOutputError("Groq: the answer was not valid JSON")
     if isinstance(exc, groq.APIStatusError):
         if exc.status_code >= 500 or exc.status_code == 408:
             return LLMTransientError(f"Groq failed (HTTP {exc.status_code})")

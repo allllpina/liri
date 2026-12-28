@@ -198,3 +198,23 @@ def test_garbage_arguments_are_an_output_error_with_the_tokens_spent():
 def test_arguments_of_the_wrong_shape_are_an_output_error():
     with pytest.raises(LLMOutputError):
         ask(respond(200, completion('{"x": "not a number"}')))
+
+
+@pytest.mark.parametrize(
+    ("code", "error"),
+    [("json_validate_failed", LLMOutputError), ("model_not_found", LLMError)],
+)
+def test_an_answer_that_failed_validation_is_told_apart_from_a_bad_request(code, error):
+    def respond(request: httpx.Request) -> httpx.Response:
+        body = {"error": {"message": "x", "code": code, "failed_generation": ""}}
+        return httpx.Response(400, json=body)
+
+    async def call():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            llm = create_groq_llm(make_settings(), http_async_client=http)
+            await llm.generate_structured(system="s", user="u", schema=Answer)
+
+    with pytest.raises(LLMError) as failure:
+        asyncio.run(call())
+
+    assert type(failure.value) is error
