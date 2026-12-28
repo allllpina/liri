@@ -1,7 +1,15 @@
-import type { ProjectPlan } from "../../types";
+import type { ProjectPlan, Requirement } from "../../types";
 
 /** A proposed project: pages, their boards and tasks. Read-only for now. */
-export default function PlanTree({ plan }: { plan: ProjectPlan }) {
+export default function PlanTree({
+  plan,
+  requirements,
+}: {
+  plan: ProjectPlan;
+  requirements: Requirement[];
+}) {
+  const texts = new Map(requirements.map((item) => [item.id, item.text]));
+
   return (
     <div>
       <h3 className="font-bold text-gray-800">{plan.name}</h3>
@@ -29,6 +37,18 @@ export default function PlanTree({ plan }: { plan: ProjectPlan }) {
                         {tag}
                       </span>
                     ))}
+                    {task.requirement_ids.length > 0 && (
+                      <details className="text-xs text-gray-500 mt-1">
+                        <summary className="cursor-pointer">
+                          Requirements: {task.requirement_ids.length}
+                        </summary>
+                        <ul className="list-disc pl-4 space-y-0.5 mt-1">
+                          {task.requirement_ids.map((id, idx) => (
+                            <li key={`${id}-${idx}`}>{texts.get(id) ?? id}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>

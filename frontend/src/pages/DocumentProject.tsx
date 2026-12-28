@@ -125,7 +125,10 @@ export default function DocumentProject() {
 
         {analysis && (
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-4">
-            <PlanTree plan={analysis.plan} />
+            <PlanTree
+              plan={analysis.plan}
+              requirements={analysis.requirements}
+            />
           </div>
         )}
 
