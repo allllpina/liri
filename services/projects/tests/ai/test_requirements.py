@@ -244,3 +244,28 @@ def test_a_heading_is_not_a_requirement_and_not_part_of_a_quote():
 def test_only_a_heading_with_something_under_it_is_a_title(lines, quotes):
     valid, _ = check_answer(answer(("", [1]), ("", [2])), lines)
     assert [r.quote for r in valid if r.quote.startswith("#")] == quotes
+
+
+def test_a_labelled_requirement_the_model_skipped_is_added_by_code():
+    text = "FR-001: sign in\nFR-002: reset\nFR-003 (Should): deactivate"
+    llm = FakeLLM([answer(("", [1]), ("", [2]))])
+
+    run = extract(text, llm)
+
+    assert [(r.id, r.text) for r in run.requirements] == [
+        ("r1", "FR-001: sign in"),
+        ("r2", "FR-002: reset"),
+        ("r3", "FR-003 (Should): deactivate"),
+    ]
+
+
+def test_a_stray_code_at_the_start_of_a_line_adds_nothing():
+    llm = FakeLLM([answer(("", [2]))])
+    run = extract("UTF-16 is not supported.\nUsers sign in.", llm)
+    assert [r.text for r in run.requirements] == ["Users sign in."]
+
+
+def test_labelled_lines_do_not_exceed_the_limit():
+    text = "\n".join(f"FR-{n:03}: x." for n in range(MAX_REQUIREMENTS + 5))
+    run = extract(text, FakeLLM([answer(("", [1]))]))
+    assert len(run.requirements) == MAX_REQUIREMENTS
