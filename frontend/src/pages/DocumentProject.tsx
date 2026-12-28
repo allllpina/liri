@@ -43,7 +43,7 @@ export default function DocumentProject() {
 
   return (
     <div className="p-8">
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-5xl mx-auto">
         <Link to="/" className="text-sm text-gray-500 hover:underline">
           ← My Projects
         </Link>
@@ -54,7 +54,8 @@ export default function DocumentProject() {
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
           <p className="text-gray-700 mb-4">
             Upload a PDF, DOCX, TXT or MD file. The AI proposes a project plan
-            from it; nothing is created yet. This can take a minute or two.
+            from it; nothing is created yet. A long document takes a few
+            minutes.
           </p>
           <p className="text-xs text-gray-400 mb-4">
             The text of the document is sent to an external AI provider. Do not
