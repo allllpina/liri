@@ -199,10 +199,28 @@ export interface Requirement {
   quote: string; // copied from the document, not written by the model
 }
 
-export interface DocumentAnalysis {
-  kind: "document_analysis";
+export interface PlannedTask {
+  name: string;
+  description: string;
+  tags: string[];
+  requirement_ids: string[];
+}
+
+export interface ProjectPlan {
+  name: string;
+  description: string;
+  pages: {
+    name: string;
+    boards: { name: string; tasks: PlannedTask[] }[];
+  }[];
+}
+
+export interface ProjectProposal {
+  kind: "project_proposal";
   characters: number;
   estimated_tokens: number;
   preview: string;
   requirements: Requirement[];
+  plan: ProjectPlan;
+  uncovered_requirement_ids: string[];
 }

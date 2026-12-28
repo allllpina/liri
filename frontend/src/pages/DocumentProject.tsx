@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { documentService } from "../api/services";
 import { useNotify } from "../components/toast/notify";
 import { useJob } from "../hooks/useJob";
-import type { DocumentAnalysis } from "../types";
+import type { ProjectProposal } from "../types";
+import PlanTree from "../components/ai/PlanTree";
 
 // The server enforces the same limit; this only saves a pointless upload.
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -23,7 +24,7 @@ export default function DocumentProject() {
   const isTooLarge = file !== null && file.size > MAX_BYTES;
   const analysis =
     job?.status === "succeeded"
-      ? (job.result as unknown as DocumentAnalysis)
+      ? (job.result as unknown as ProjectProposal)
       : null;
 
   const upload = async () => {
@@ -52,8 +53,8 @@ export default function DocumentProject() {
 
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
           <p className="text-gray-700 mb-4">
-            Upload a PDF, DOCX, TXT or MD file. The AI lists the requirements it
-            finds; no project is created yet.
+            Upload a PDF, DOCX, TXT or MD file. The AI proposes a project plan
+            from it; nothing is created yet. This can take a minute or two.
           </p>
           <p className="text-xs text-gray-400 mb-4">
             The text of the document is sent to an external AI provider. Do not
@@ -124,6 +125,12 @@ export default function DocumentProject() {
 
         {analysis && (
           <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-4">
+            <PlanTree plan={analysis.plan} />
+          </div>
+        )}
+
+        {analysis && (
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-4">
             <h3 className="font-bold text-gray-800 mb-3">
               Requirements ({analysis.requirements.length})
             </h3>
@@ -137,6 +144,11 @@ export default function DocumentProject() {
               {analysis.requirements.map((item) => (
                 <li key={item.id} className="text-gray-800">
                   {item.text}
+                  {analysis.uncovered_requirement_ids.includes(item.id) && (
+                    <span className="ml-2 text-xs text-amber-700">
+                      not in the plan
+                    </span>
+                  )}
                   {item.text.trim().toLowerCase() !==
                     item.quote.trim().toLowerCase() && (
                     <p className="text-xs text-gray-500 border-l-2 border-gray-200 pl-2 mt-1">
