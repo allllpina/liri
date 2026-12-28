@@ -107,6 +107,12 @@ class Outline:
     description: str
     pages: list[tuple[str, list[Board]]]
     unassigned: int  # requirements the model left out (now on the OTHER board)
+    flaws: int = 0  # how many rules about the structure it breaks
+
+    @property
+    def badness(self) -> tuple[int, int]:
+        """To compare two attempts: fewer broken rules, then fewer left out."""
+        return self.flaws, self.unassigned
 
     @property
     def boards(self) -> list[Board]:
@@ -166,6 +172,7 @@ def check_outline(
         description=_clip(answer.project_description, DESCRIPTION_LIMIT),
         pages=pages,
         unassigned=unassigned,
+        flaws=len(problems),
     )
     return outline, problems
 
@@ -305,7 +312,7 @@ def _build_graph(
             if not checked.boards or checked.unassigned == len(requirements):
                 checked = None  # nothing of the model's structure is left
         best = state["outline"]
-        if checked and (best is None or checked.unassigned < best.unassigned):
+        if checked and (best is None or checked.badness < best.badness):
             best = checked
 
         if problems and attempt < MAX_ATTEMPTS:

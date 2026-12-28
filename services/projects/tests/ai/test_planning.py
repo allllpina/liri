@@ -289,3 +289,16 @@ def test_a_worse_second_outline_does_not_replace_the_first():
 
     assert result.plan.pages[0].boards[0].name == "Board 0.0"
     assert result.uncovered == ["r9", "r10"]
+
+
+def test_an_outline_that_keeps_the_rules_beats_one_that_only_places_more():
+    lopsided = outline([["r1"]], [["r2"]], [ids(3, 10)])  # all placed, one rule
+    better = outline([ids(1, 5), ids(6, 9)])  # one left out, no rule broken
+    answer_tasks = tasks(
+        b1=[task("A", *ids(1, 5))], b2=[task("B", *ids(6, 9))], b3=[task("C", "r10")]
+    )
+    llm = FakeLLM([lopsided, better, answer_tasks, answer_tasks])
+
+    result = run(llm, 10)
+
+    assert [b.name for b in result.plan.pages[0].boards] == ["Board 0.0", "Board 0.1"]
