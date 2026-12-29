@@ -15,6 +15,7 @@ import type {
   TaskUpdate,
   JobType,
   Job,
+  ProjectPlan,
 } from "../types";
 const url = import.meta.env.VITE_API_BASE_URL ?? "";
 
@@ -165,4 +166,8 @@ export const documentService = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
+
+  /** Creates the project from the accepted plan; safe to repeat. */
+  apply: async (jobId: string, plan: ProjectPlan) =>
+    projectsApi.post<{ project_id: string }>(`/jobs/${jobId}/apply`, { plan }),
 };

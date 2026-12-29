@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { documentService } from "../api/services";
 import { useNotify } from "../components/toast/notify";
 import { useJob } from "../hooks/useJob";
@@ -18,6 +18,8 @@ export default function DocumentProject() {
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const job = useJob(jobId);
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
 
   const isFinished = job?.status === "succeeded" || job?.status === "failed";
   const isBusy = uploading || (jobId !== null && !isFinished);
@@ -26,6 +28,18 @@ export default function DocumentProject() {
     job?.status === "succeeded"
       ? (job.result as unknown as ProjectProposal)
       : null;
+
+  const createProject = async () => {
+    if (!jobId || !analysis) return;
+    setCreating(true);
+    try {
+      const { data } = await documentService.apply(jobId, analysis.plan);
+      navigate(`/project/${data.project_id}`);
+    } catch (err) {
+      notify.fromError(err, "Could not create the project");
+      setCreating(false);
+    }
+  };
 
   const upload = async () => {
     if (!file) return;
@@ -130,6 +144,13 @@ export default function DocumentProject() {
               plan={analysis.plan}
               requirements={analysis.requirements}
             />
+            <button
+              onClick={() => void createProject()}
+              disabled={creating}
+              className="mt-2 px-4 py-2 rounded-lg bg-[#1B5448] text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {creating ? "Creating…" : "Create project"}
+            </button>
           </div>
         )}
 
