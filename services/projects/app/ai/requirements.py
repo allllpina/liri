@@ -36,6 +36,8 @@ The user message holds the document between <document> tags, one numbered line p
 
 A requirement is anything the project has to deliver, do or respect, including the optional ones ("should", "may", "nice to have"). Skip introductions, greetings and background. Merge duplicates.
 
+Also skip acceptance scenarios, delivery milestones and summaries that only repeat requirements stated elsewhere in the document; keep any that add something new.
+
 For every requirement give "lines": the numbers of the 1 to {MAX_LINES_PER_REQUIREMENT} lines it comes from; and "text": an EMPTY string if those lines already state the requirement clearly (the usual case), otherwise one sentence of at most 15 words, in the language of the document.
 
 Give at most {MAX_REQUIREMENTS} requirements, the most important first. If the document has no requirements, give an empty list."""
