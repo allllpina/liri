@@ -17,6 +17,7 @@ from app.repositories import (
     ProjectRepository,
     TaskRepository,
 )
+from app.services.apply_service import ApplyService
 from app.services.board_service import BoardService
 from app.services.job_service import AiJobLimits, FileStore, JobQueue, JobService
 from app.services.page_service import PageService
@@ -157,6 +158,16 @@ def get_job_service(
         files=files,
         document_max_tokens=settings.ai_input_max_tokens,
     )
+
+
+def get_apply_service(
+    job_repo: JobRepository = Depends(get_job_repo),
+    project_repo: ProjectRepository = Depends(get_project_repo),
+    page_repo: PageRepository = Depends(get_page_repo),
+    board_repo: BoardRepository = Depends(get_board_repo),
+    task_repo: TaskRepository = Depends(get_task_repo),
+) -> ApplyService:
+    return ApplyService(job_repo, project_repo, page_repo, board_repo, task_repo)
 
 
 # --- AUTH ---

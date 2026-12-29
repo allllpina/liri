@@ -63,3 +63,7 @@ class BoardRepository:
             {"_id": board_id}, {"$pull": {"task_ids": task_id}}
         )
         return result.matched_count > 0
+
+    async def put(self, data: dict) -> None:
+        """Writes the document under its own _id, new or not."""
+        await self.collection.replace_one({"_id": data["_id"]}, data, upsert=True)

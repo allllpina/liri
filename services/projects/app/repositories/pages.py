@@ -55,3 +55,7 @@ class PageRepository:
             {"_id": page_id}, {"$pull": {"board_ids": board_id}}
         )
         return result.matched_count > 0
+
+    async def put(self, data: dict) -> None:
+        """Writes the document under its own _id, new or not."""
+        await self.collection.replace_one({"_id": data["_id"]}, data, upsert=True)

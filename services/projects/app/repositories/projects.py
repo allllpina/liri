@@ -57,3 +57,7 @@ class ProjectRepository:
         query = {"$or": [{"owner_id": user_id}, {"collaborators.user_id": user_id}]}
         cursor = self.collection.find(query)
         return [ProjectDocument.model_validate(doc) async for doc in cursor]
+
+    async def put(self, data: dict) -> None:
+        """Writes the document under its own _id, new or not."""
+        await self.collection.replace_one({"_id": data["_id"]}, data, upsert=True)

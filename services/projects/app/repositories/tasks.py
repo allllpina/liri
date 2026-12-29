@@ -67,3 +67,7 @@ class TaskRepository:
         async for doc in cursor:
             return doc["total"]
         return 0.0
+
+    async def put(self, data: dict) -> None:
+        """Writes the document under its own _id, new or not."""
+        await self.collection.replace_one({"_id": data["_id"]}, data, upsert=True)

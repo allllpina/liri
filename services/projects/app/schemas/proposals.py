@@ -5,9 +5,9 @@ Service applies what was accepted. It carries real task ids (not the short refs
 the model saw), so applying it needs no snapshot.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.db.models import Priority
 
@@ -32,26 +32,44 @@ class Requirement(BaseModel):
     quote: str  # copied from the document by code, not written by the model
 
 
+# The limits matter because an edited plan comes back from the browser.
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
+Description = Annotated[str, StringConstraints(max_length=300)]
+Tag = Annotated[str, StringConstraints(max_length=30)]
+
+
 class PlannedTask(BaseModel):
-    name: str
-    description: str
-    tags: list[str]
-    requirement_ids: list[str]
+    name: Name
+    description: Description
+    tags: list[Tag] = Field(max_length=10)
+    requirement_ids: list[str] = Field(max_length=10)
 
 
 class PlannedBoard(BaseModel):
-    name: str
-    tasks: list[PlannedTask]
+    name: Name
+    tasks: list[PlannedTask] = Field(max_length=150)
 
 
 class PlannedPage(BaseModel):
-    name: str
-    boards: list[PlannedBoard]
+    name: Name
+    boards: list[PlannedBoard] = Field(max_length=50)
 
 
 class ProjectPlan(BaseModel):
     """A new project, proposed from a document."""
 
-    name: str
-    description: str
-    pages: list[PlannedPage]
+    name: Name
+    description: Description
+    pages: list[PlannedPage] = Field(max_length=30)
+
+
+class ApplyPlan(BaseModel):
+    """What the user accepted (and perhaps edited)."""
+
+    plan: ProjectPlan
+
+
+class AppliedProject(BaseModel):
+    project_id: str
