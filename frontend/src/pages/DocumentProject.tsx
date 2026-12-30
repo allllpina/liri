@@ -1,15 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { documentService } from "../api/services";
 import { useNotify } from "../components/toast/notify";
 import { useJob } from "../hooks/useJob";
 import type { ProjectProposal } from "../types";
-import PlanTree from "../components/ai/PlanTree";
+import Proposal from "../components/ai/Proposal";
 
 // The server enforces the same limit; this only saves a pointless upload.
 const MAX_BYTES = 5 * 1024 * 1024;
-// The most the AI is asked for (see app/ai/requirements.py).
-const MAX_REQUIREMENTS = 100;
 
 export default function DocumentProject() {
   const notify = useNotify();
@@ -18,8 +16,6 @@ export default function DocumentProject() {
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const job = useJob(jobId);
-  const navigate = useNavigate();
-  const [creating, setCreating] = useState(false);
 
   const isFinished = job?.status === "succeeded" || job?.status === "failed";
   const isBusy = uploading || (jobId !== null && !isFinished);
@@ -28,18 +24,6 @@ export default function DocumentProject() {
     job?.status === "succeeded"
       ? (job.result as unknown as ProjectProposal)
       : null;
-
-  const createProject = async () => {
-    if (!jobId || !analysis) return;
-    setCreating(true);
-    try {
-      const { data } = await documentService.apply(jobId, analysis.plan);
-      navigate(`/project/${data.project_id}`);
-    } catch (err) {
-      notify.fromError(err, "Could not create the project");
-      setCreating(false);
-    }
-  };
 
   const upload = async () => {
     if (!file) return;
@@ -138,61 +122,8 @@ export default function DocumentProject() {
           )}
         </div>
 
-        {analysis && (
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-4">
-            <PlanTree
-              plan={analysis.plan}
-              requirements={analysis.requirements}
-            />
-            <button
-              onClick={() => void createProject()}
-              disabled={creating}
-              className="mt-2 px-4 py-2 rounded-lg bg-[#1B5448] text-white hover:opacity-90 disabled:opacity-50"
-            >
-              {creating ? "Creating…" : "Create project"}
-            </button>
-          </div>
-        )}
-
-        {analysis && (
-          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-4">
-            <h3 className="font-bold text-gray-800 mb-3">
-              Requirements ({analysis.requirements.length})
-            </h3>
-            {analysis.requirements.length >= MAX_REQUIREMENTS && (
-              <p className="text-sm text-amber-700 mb-3">
-                The list is full: the document may have more requirements than
-                are shown.
-              </p>
-            )}
-            <ol className="list-decimal pl-5 space-y-3">
-              {analysis.requirements.map((item) => (
-                <li key={item.id} className="text-gray-800">
-                  {item.text}
-                  {analysis.uncovered_requirement_ids.includes(item.id) && (
-                    <span className="ml-2 text-xs text-amber-700">
-                      not in the plan
-                    </span>
-                  )}
-                  {item.text.trim().toLowerCase() !==
-                    item.quote.trim().toLowerCase() && (
-                    <p className="text-xs text-gray-500 border-l-2 border-gray-200 pl-2 mt-1">
-                      {item.quote}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
-            <details className="mt-4 text-sm text-gray-500">
-              <summary className="cursor-pointer">
-                Text read from the file: {analysis.characters} characters, about{" "}
-                {analysis.estimated_tokens} tokens
-              </summary>
-              <pre className="whitespace-pre-wrap break-words mt-2">
-                {analysis.preview}
-              </pre>
-            </details>
-          </div>
+        {analysis && jobId && (
+          <Proposal key={jobId} jobId={jobId} proposal={analysis} />
         )}
       </div>
     </div>
